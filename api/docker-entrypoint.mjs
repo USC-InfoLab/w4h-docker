@@ -1,0 +1,51 @@
+import pkg from 'pg';
+import { spawn } from 'child_process';
+
+const { Client } = pkg;
+
+async function waitForDb({ retries = 30, delayMs = 2000 } = {}) {
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    const client = new Client({
+      host: process.env.DB_HOST,
+      port: process.env.DB_PORT,
+      database: process.env.DB_DATABASE,
+      user: process.env.DB_USER,
+      password: process.env.DB_PASSWORD,
+    });
+    try {
+      await client.connect();
+      await client.query('SELECT 1');
+      await client.end();
+      console.log(`[entrypoint] Postgres reachable (attempt ${attempt}/${retries})`);
+      return;
+    } catch (err) {
+      console.log(`[entrypoint] Postgres not ready yet (attempt ${attempt}/${retries}): ${err.message}`);
+      await client.end().catch(() => {});
+      await new Promise((r) => setTimeout(r, delayMs));
+    }
+  }
+  throw new Error('Postgres never became reachable');
+}
+
+async function main() {
+  await waitForDb();
+
+  const { ensureSchema } = await import('./lib/db-init.js');
+  await ensureSchema();
+  console.log('[entrypoint] Schema ensured');
+
+  const { importDocs } = await import('./lib/utils/docs.js');
+  const docsResult = await importDocs();
+  console.log('[entrypoint] Docs imported:', docsResult);
+
+  const child = spawn('node', ['app.js'], { stdio: 'inherit' });
+  for (const sig of ['SIGTERM', 'SIGINT']) {
+    process.on(sig, () => child.kill(sig));
+  }
+  child.on('exit', (code) => process.exit(code ?? 0));
+}
+
+main().catch((err) => {
+  console.error('[entrypoint] Fatal startup error:', err);
+  process.exit(1);
+});

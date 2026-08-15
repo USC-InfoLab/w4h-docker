@@ -1,0 +1,67 @@
+services:
+  api:
+    build:
+      context: ../w4h-api
+      dockerfile: ../w4h-deploy/api/Dockerfile
+      additional_contexts:
+        docs: ../w4h-docs
+        deploy: ../w4h-deploy/api
+      args:
+        GIT_COMMIT: ${GIT_COMMIT:-local}
+      # network: host works around this local sandbox's broken IPv6 egress on the
+      # bridge network (DNS returns AAAA-only, IPv6 silently drops, every fetch
+      # hangs to timeout). Not needed on a normal CI/build host — drop it there.
+      network: host
+    environment:
+      NODE_ENV: production
+      PORT: 2026
+      APP_URL: ${APP_URL}
+      API_PUBLIC_URL: ${API_PUBLIC_URL}
+      TOKEN_SECRET: ${TOKEN_SECRET}
+      BCRYPT_ROUNDS: ${BCRYPT_ROUNDS:-12}
+      DOCS_REPO_PATH: ../w4h-docs
+      DB_HOST: ${DB_HOST}
+      DB_PORT: ${DB_PORT:-5432}
+      DB_DATABASE: ${DB_DATABASE}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+    networks:
+      - w4h-net
+
+  app:
+    build:
+      context: ../w4h-app
+      dockerfile: ../w4h-deploy/app/Dockerfile
+      additional_contexts:
+        deploy: ../w4h-deploy/app
+      network: host
+    ports:
+      - "${APP_PORT:-5173}:80"
+    depends_on:
+      - api
+    networks:
+      - w4h-net
+
+  notebooks:
+    build:
+      context: ./notebooks
+      network: host
+    environment:
+      W4H_API_BASE: http://api:2026
+      W4H_API_KEY: ${W4H_API_KEY:-}
+    ports:
+      - "127.0.0.1:8888:8888"
+    depends_on:
+      - api
+    networks:
+      - w4h-net
+
+networks:
+  w4h-net:
+    name: w4h-net
+    external: true
