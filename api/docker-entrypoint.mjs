@@ -1,7 +1,21 @@
+import dotenv from 'dotenv';
 import pkg from 'pg';
 import { spawn } from 'child_process';
+import { envFilePath } from './lib/env-path.js';
 
 const { Client } = pkg;
+
+dotenv.config({ path: envFilePath() });
+
+function isDbConfigured() {
+  return !!(
+    process.env.DB_HOST &&
+    process.env.DB_PORT &&
+    process.env.DB_DATABASE &&
+    process.env.DB_USER &&
+    process.env.DB_PASSWORD
+  );
+}
 
 async function waitForDb({ retries = 30, delayMs = 2000 } = {}) {
   for (let attempt = 1; attempt <= retries; attempt++) {
@@ -27,7 +41,21 @@ async function waitForDb({ retries = 30, delayMs = 2000 } = {}) {
   throw new Error('Postgres never became reachable');
 }
 
+function startApp() {
+  const child = spawn('node', ['app.js'], { stdio: 'inherit' });
+  for (const sig of ['SIGTERM', 'SIGINT']) {
+    process.on(sig, () => child.kill(sig));
+  }
+  child.on('exit', (code) => process.exit(code ?? 0));
+}
+
 async function main() {
+  if (!isDbConfigured()) {
+    console.log('[entrypoint] Database not configured — starting API (connect Postgres in the web UI)');
+    startApp();
+    return;
+  }
+
   await waitForDb();
 
   const { ensureSchema } = await import('./lib/db-init.js');
@@ -38,11 +66,7 @@ async function main() {
   const docsResult = await importDocs();
   console.log('[entrypoint] Docs imported:', docsResult);
 
-  const child = spawn('node', ['app.js'], { stdio: 'inherit' });
-  for (const sig of ['SIGTERM', 'SIGINT']) {
-    process.on(sig, () => child.kill(sig));
-  }
-  child.on('exit', (code) => process.exit(code ?? 0));
+  startApp();
 }
 
 main().catch((err) => {

@@ -1,4 +1,4 @@
-# Built with: docker compose build app  (context: ../w4h-app, additional context "deploy": ../w4h-deploy/app)
+# Built with: docker compose build app  (context: ../w4h-app, additional context deploy)
 FROM node:22 AS builder
 
 WORKDIR /app

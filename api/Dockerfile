@@ -1,4 +1,4 @@
-# Built with: docker compose build api  (context: ../w4h-api, additional context "docs": ../w4h-docs)
+# Built with: docker compose build api  (context: ../w4h-api, additional contexts docs + deploy)
 FROM node:22
 
 ARG GIT_COMMIT=unknown
@@ -18,6 +18,7 @@ RUN npm ci --omit=dev \
   && chmod -R o+rX /ms-playwright
 
 COPY app.js auth.js db.js ./
+COPY .env.example ./
 COPY bin ./bin
 COPY data ./data
 COPY lib ./lib
@@ -31,6 +32,7 @@ COPY --from=deploy docker-entrypoint.mjs ./docker-entrypoint.mjs
 COPY --from=docs . /w4h-docs
 
 RUN groupadd --system w4h && useradd --system --gid w4h --home /app w4h \
+  && mkdir -p /app/persist \
   && chown -R w4h:w4h /app
 USER w4h
 
