@@ -51,9 +51,14 @@ services:
   notebooks:
     build:
       context: ./notebooks
+      additional_contexts:
+        importer: ../w4h-sample-fitbit-csv-importer
+        sample: ../w4h-sample-fitbit-csv
     environment:
       W4H_API_BASE: http://api:2026
       W4H_API_KEY: ${W4H_API_KEY:-}
+      W4H_SAMPLE_FITBIT_CSV_PATH: /home/jovyan/contrib/w4h-sample-fitbit-csv
+      W4H_DATASET_ID: ${W4H_DATASET_ID:-sample-fitbit-csv}
     ports:
       - "127.0.0.1:8888:8888"
     depends_on:

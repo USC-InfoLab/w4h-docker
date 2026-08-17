@@ -1,6 +1,6 @@
 # W4H Docker
 
-Docker Compose packaging for the **standalone (non-Spark)** W4H Toolkit: `app`, `api`, and an optional sample Jupyter notebook. **PostgreSQL is external** — you connect it through the **web UI** after the containers are running (same flow as bare-metal install).
+Docker Compose packaging for the **standalone (non-Spark)** W4H Toolkit: `app`, `api`, and a convenience Jupyter service that preloads the **w4h-sample-fitbit-csv-importer** contribution. **PostgreSQL is external** — you connect it through the **web UI** after the containers are running (same flow as bare-metal install).
 
 See [ADR-015](https://github.com/USC-InfoLab/w4h-docs/blob/main/dev/ADR-015-docker-deployment-packaging.md) and `w4h-docs/guide/docker-deployment.md`.
 
@@ -10,12 +10,12 @@ See [ADR-015](https://github.com/USC-InfoLab/w4h-docs/blob/main/dev/ADR-015-dock
 |---|---|---|
 | `app` | Vue UI (nginx) — proxies `/api/` and `/docs-media/` | `http://127.0.0.1:5180` (default) |
 | `api` | Express API, auth, docs import, audit log | Internal only |
-| `notebooks` | Optional Jupyter + sample notebook (API key client) | `127.0.0.1:8888` |
+| `notebooks` | Convenience Jupyter + **Fitbit CSV importer** contribution (ADR-018) | `127.0.0.1:8888` |
 
 ## Prerequisites
 
 - Docker and Docker Compose
-- Sibling repos for **local builds**: `w4h-api`, `w4h-app`, `w4h-docs`
+- Sibling repos for **local builds**: `w4h-api`, `w4h-app`, `w4h-docs`, `w4h-sample-fitbit-csv`, `w4h-sample-fitbit-csv-importer`
 - An external PostgreSQL instance you can reach from Docker (credentials with schema/table privileges)
 
 ## Quick start
@@ -59,12 +59,15 @@ Copy `.env.example` → `.env` only if you need overrides:
 | `API_PUBLIC_URL` | `{APP_URL}/api` | Public API URL for docs |
 | `SMTP_*` | empty | Optional outbound mail |
 | `W4H_API_KEY` | empty | For the bundled `notebooks` service after you generate a key in the UI |
+| `W4H_DATASET_ID` | `sample-fitbit-csv` | Catalog dataset id the preloaded importer notebook targets |
 
 **Do not** put database passwords in this file unless you intentionally want to pre-seed `./data/.env` yourself. Normal flow is UI-driven setup.
 
 `TOKEN_SECRET` is auto-generated on first database setup and stored in `./data/.env`.
 
 ## Sample notebook (optional)
+
+The `notebooks` image preloads [`import_fitbit_csv.ipynb`](https://github.com/USC-InfoLab/w4h-sample-fitbit-csv-importer) from the Contributions catalog, plus the paired **w4h-sample-fitbit-csv** package. It is not a project notebook registry ([ADR-018](https://github.com/USC-InfoLab/w4h-docs/blob/main/dev/ADR-018-contributions-catalog.md)).
 
 ```bash
 # After login: Profile → API keys → generate key, add to .env:
@@ -73,7 +76,7 @@ docker compose up -d notebooks
 docker compose logs notebooks   # Jupyter URL + token
 ```
 
-Researchers can also use **external** notebooks (local Jupyter, VS Code, HPC) with the same personal API key — the bundled service is convenience only.
+Open `import_fitbit_csv.ipynb`. Create the target dataset in the UI (or use `W4H_DATASET_ID`) before running the import cells. Researchers can also use **external** notebooks (local Jupyter, VS Code, HPC) with the same personal API key — the bundled service is convenience only.
 
 ## How it works
 
@@ -102,7 +105,7 @@ Docker does not read `w4h-api/.env`. Copy the `DB_*` (and `TOKEN_SECRET` if pres
 
 **Build fails — missing Dockerfile**
 
-- Layout must be `W4H/w4h-docker`, `W4H/w4h-api`, `W4H/w4h-app`, `W4H/w4h-docs`.
+- Layout must be `W4H/w4h-docker`, `W4H/w4h-api`, `W4H/w4h-app`, `W4H/w4h-docs`, plus the two Fitbit sample/importer repos for the `notebooks` image.
 
 ## Out of scope
 
