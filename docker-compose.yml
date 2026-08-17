@@ -42,6 +42,8 @@ services:
       dockerfile: ../w4h-docker/app/Dockerfile
       additional_contexts:
         deploy: ../w4h-docker/app
+      args:
+        VITE_JUPYTER_URL: ${VITE_JUPYTER_URL:-http://127.0.0.1:8888}
     ports:
       - "127.0.0.1:${APP_PORT:-5180}:80"
     depends_on:

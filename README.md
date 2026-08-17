@@ -60,23 +60,26 @@ Copy `.env.example` → `.env` only if you need overrides:
 | `SMTP_*` | empty | Optional outbound mail |
 | `W4H_API_KEY` | empty | For the bundled `notebooks` service after you generate a key in the UI |
 | `W4H_DATASET_ID` | `sample-fitbit-csv` | Catalog dataset id the preloaded importer notebook targets |
+| `VITE_JUPYTER_URL` | `http://127.0.0.1:8888` | Baked into the app image so **Managed JupyterLab** links work in the project workspace |
 
 **Do not** put database passwords in this file unless you intentionally want to pre-seed `./data/.env` yourself. Normal flow is UI-driven setup.
 
 `TOKEN_SECRET` is auto-generated on first database setup and stored in `./data/.env`.
 
-## Sample notebook (optional)
+## Sample notebook
 
-The `notebooks` image preloads [`import_fitbit_csv.ipynb`](https://github.com/USC-InfoLab/w4h-sample-fitbit-csv-importer) from the Contributions catalog, plus the paired **w4h-sample-fitbit-csv** package. It is not a project notebook registry ([ADR-018](https://github.com/USC-InfoLab/w4h-docs/blob/main/dev/ADR-018-contributions-catalog.md)).
+The `notebooks` service starts with `docker compose up -d` (ADR-015). It preloads [`import_fitbit_csv.ipynb`](https://github.com/USC-InfoLab/w4h-sample-fitbit-csv-importer) from the Contributions catalog, plus the paired **w4h-sample-fitbit-csv** package. It is not a project notebook registry ([ADR-018](https://github.com/USC-InfoLab/w4h-docs/blob/main/dev/ADR-018-contributions-catalog.md)).
 
 ```bash
 # After login: Profile → API keys → generate key, add to .env:
 # W4H_API_KEY=w4h_sk_...
-docker compose up -d notebooks
-docker compose logs notebooks   # Jupyter URL + token
+docker compose restart notebooks
+docker compose logs notebooks   # Jupyter URL + token (append ?token=… to open Lab)
 ```
 
-Open `import_fitbit_csv.ipynb`. Create the target dataset in the UI (or use `W4H_DATASET_ID`) before running the import cells. Researchers can also use **external** notebooks (local Jupyter, VS Code, HPC) with the same personal API key — the bundled service is convenience only.
+Open `import_fitbit_csv.ipynb`. Create the target dataset in the UI (or use `W4H_DATASET_ID`) before running the import cells. The app’s **Managed JupyterLab** link (project workspace) points at `http://127.0.0.1:8888`; you still need the token from the logs.
+
+Researchers can also use **external** notebooks (local Jupyter, VS Code, HPC) with the same personal API key — the bundled service is convenience only.
 
 ## How it works
 

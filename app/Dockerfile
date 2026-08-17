@@ -16,6 +16,8 @@ COPY src ./src
 RUN rm -f ./public/docs-media
 
 ENV VITE_API_URL=/api/
+ARG VITE_JUPYTER_URL=http://127.0.0.1:8888
+ENV VITE_JUPYTER_URL=${VITE_JUPYTER_URL}
 RUN npm run build
 
 FROM nginx:alpine
