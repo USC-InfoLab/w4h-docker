@@ -1,5 +1,5 @@
 # Built with: docker compose build notebooks
-# Contexts: deploy (this dir) + importer + sample + wearcompliance (ADR-018 contributions).
+# Contexts: deploy (this dir) + importer + sample + wearcompliance + mets (ADR-018 contributions).
 FROM quay.io/jupyter/minimal-notebook:latest
 
 USER root
@@ -13,11 +13,15 @@ COPY --from=sample README.md /home/jovyan/contrib/w4h-sample-fitbit-csv/README.m
 COPY --from=wearcompliance pyproject.toml README.md /tmp/wearcompliance/
 COPY --from=wearcompliance w4h_fitbit_wear_compliance /tmp/wearcompliance/w4h_fitbit_wear_compliance
 COPY --from=wearcompliance notebook /tmp/wearcompliance/notebook
+COPY --from=mets pyproject.toml README.md /tmp/mets/
+COPY --from=mets w4h_compute_mets /tmp/mets/w4h_compute_mets
+COPY --from=mets notebook /tmp/mets/notebook
 
-RUN pip install --no-cache-dir /tmp/importer /tmp/wearcompliance \
+RUN pip install --no-cache-dir /tmp/importer /tmp/wearcompliance /tmp/mets \
   && mkdir -p /home/jovyan/work \
   && cp /tmp/importer/notebook/import_fitbit_csv.ipynb /home/jovyan/work/import_fitbit_csv.ipynb \
-  && cp /tmp/wearcompliance/notebook/wear_compliance.ipynb /home/jovyan/work/wear_compliance.ipynb
+  && cp /tmp/wearcompliance/notebook/wear_compliance.ipynb /home/jovyan/work/wear_compliance.ipynb \
+  && cp /tmp/mets/notebook/compute_mets.ipynb /home/jovyan/work/compute_mets.ipynb
 
 # wear_compliance.ipynb's first code cell does `pip install -e <repo root>[dev]`,
 # assuming it's opened from a git checkout with pyproject.toml nearby. In this
@@ -67,9 +71,10 @@ PY
 PATCH
 
 RUN chown -R ${NB_UID}:${NB_GID} /home/jovyan/work /home/jovyan/contrib \
-  && rm -rf /tmp/importer /tmp/wearcompliance
+  && rm -rf /tmp/importer /tmp/wearcompliance /tmp/mets
 
 USER ${NB_UID}
 
 ENV W4H_SAMPLE_FITBIT_CSV_PATH=/home/jovyan/contrib/w4h-sample-fitbit-csv
 ENV W4H_DATASET_ID=sample-fitbit-csv
+ENV W4H_DEFAULT_WEIGHT_KG=70
