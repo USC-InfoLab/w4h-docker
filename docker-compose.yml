@@ -59,11 +59,16 @@ services:
       additional_contexts:
         importer: ../w4h-sample-fitbit-csv-importer
         sample: ../w4h-sample-fitbit-csv
+        wearcompliance: ../w4h-fitbit-wear-compliance
     environment:
       W4H_API_BASE: http://api:2026
       W4H_API_KEY: ${W4H_API_KEY:-}
       W4H_SAMPLE_FITBIT_CSV_PATH: /home/jovyan/contrib/w4h-sample-fitbit-csv
       W4H_DATASET_ID: ${W4H_DATASET_ID:-sample-fitbit-csv}
+      W4H_PROJECT_ID: ${W4H_PROJECT_ID:-}
+      W4H_DAILY_WEAR_PCT: ${W4H_DAILY_WEAR_PCT:-60}
+      W4H_OVERALL_WEAR_PCT: ${W4H_OVERALL_WEAR_PCT:-60}
+      W4H_WEAR_WINDOWS: ${W4H_WEAR_WINDOWS:-08:00-20:00}
     ports:
       - "127.0.0.1:8888:8888"
     depends_on:

@@ -26,16 +26,25 @@ COPY routes ./routes
 COPY sql ./sql
 
 COPY --from=deploy docker-entrypoint.mjs ./docker-entrypoint.mjs
+COPY --from=deploy container-entrypoint.sh /container-entrypoint.sh
 
 # Docs markdown baked in at build time from the sibling w4h-docs checkout,
 # resolved by DOCS_REPO_PATH=../w4h-docs (default in .env.example) relative to /app.
 COPY --from=docs . /w4h-docs
 
+# gosu drops from root to the unprivileged w4h user after the entrypoint fixes
+# bind-mount ownership on /app/persist (see container-entrypoint.sh) — the
+# ./data host directory is created by whatever uid runs `docker compose up`,
+# which almost never matches the w4h user's fixed uid 999 inside the image,
+# so a bind mount there needs a runtime chown, not just a build-time one.
+RUN apt-get update && apt-get install -y --no-install-recommends gosu \
+  && rm -rf /var/lib/apt/lists/*
+
 RUN groupadd --system w4h && useradd --system --gid w4h --home /app w4h \
   && mkdir -p /app/persist \
-  && chown -R w4h:w4h /app
-USER w4h
+  && chown -R w4h:w4h /app \
+  && chmod +x /container-entrypoint.sh
 
 EXPOSE 2026
 
-ENTRYPOINT ["node", "docker-entrypoint.mjs"]
+ENTRYPOINT ["/container-entrypoint.sh"]

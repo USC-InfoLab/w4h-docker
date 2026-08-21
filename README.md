@@ -60,7 +60,7 @@ Copy `.env.example` → `.env` only if you need overrides:
 | `SMTP_*` | empty | Optional outbound mail |
 | `W4H_API_KEY` | empty | For the bundled `notebooks` service after you generate a key in the UI |
 | `W4H_DATASET_ID` | `sample-fitbit-csv` | Catalog dataset id the preloaded importer notebook targets |
-| `VITE_JUPYTER_URL` | `http://127.0.0.1:8888` | Baked into the app image so **Managed JupyterLab** links work in the project workspace |
+| `VITE_JUPYTER_URL` | `http://127.0.0.1:8888` | Baked into the app image at build time; **not currently read or displayed anywhere in the app** — no frontend code consumes it yet. Kept as a placeholder build arg for a future "open Jupyter Lab" link. |
 
 **Do not** put database passwords in this file unless you intentionally want to pre-seed `./data/.env` yourself. Normal flow is UI-driven setup.
 
@@ -77,7 +77,7 @@ docker compose restart notebooks
 docker compose logs notebooks   # Jupyter URL + token (append ?token=… to open Lab)
 ```
 
-Open `import_fitbit_csv.ipynb`. Create the target dataset in the UI (or use `W4H_DATASET_ID`) before running the import cells. The app’s **Managed JupyterLab** link (project workspace) points at `http://127.0.0.1:8888`; you still need the token from the logs.
+Open `import_fitbit_csv.ipynb`. Create the target dataset in the UI (or use `W4H_DATASET_ID`) before running the import cells. To open Jupyter Lab, use the URL + token from `docker compose logs notebooks` above — there is no in-app link to it yet.
 
 Researchers can also use **external** notebooks (local Jupyter, VS Code, HPC) with the same personal API key — the bundled service is convenience only.
 
@@ -114,4 +114,4 @@ Docker does not read `w4h-api/.env`. Copy the `DB_*` (and `TOKEN_SECRET` if pres
 
 - Postgres container (by design)
 - Spark deployment (Dep-02), TRE / JupyterHub
-- `fft_approximate` — install on your Postgres server separately
+- `fft_approximate` — install on your Postgres server separately; see [docker-deployment guide § Optional: approximate-query extension](https://github.com/USC-InfoLab/w4h-docs/blob/main/guide/docker-deployment.md#optional-approximate-query-extension-fft_approximate) for the install path and platform gotchas
