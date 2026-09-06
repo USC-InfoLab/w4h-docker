@@ -44,11 +44,13 @@ jobs:
         with:
           repository: USC-InfoLab/w4h-api
           path: w4h-api
+          ref: feature/ai-chat-streaming
           token: ${{ secrets.WORKSPACE_REPO_TOKEN }}
       - uses: actions/checkout@v4
         with:
           repository: USC-InfoLab/w4h-app
           path: w4h-app
+          ref: feature/ai-chat-streaming
           token: ${{ secrets.WORKSPACE_REPO_TOKEN }}
       - uses: actions/checkout@v4
         with:
