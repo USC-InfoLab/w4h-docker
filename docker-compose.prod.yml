@@ -1,0 +1,65 @@
+# Production compose — pull pre-built images, never build.
+# Use ONLY this file on a production host (no sibling repos needed):
+#   docker compose -f docker-compose.prod.yml pull
+#   docker compose -f docker-compose.prod.yml up -d --wait
+#
+# Required in .env:  REGISTRY_OWNER, W4H_VERSION  (see .env.example)
+# Database credentials are set in the browser setup wizard and persisted to ./data/.env.
+services:
+  api:
+    image: ghcr.io/${REGISTRY_OWNER:?set REGISTRY_OWNER in .env}/w4h-api:${W4H_VERSION:?set W4H_VERSION in .env}
+    restart: unless-stopped
+    volumes:
+      - ./data:/app/persist
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      W4H_ENV_FILE: /app/persist/.env
+      NODE_ENV: production
+      PORT: 2026
+      APP_URL: ${APP_URL:?set APP_URL in .env}
+      API_PUBLIC_URL: ${API_PUBLIC_URL:-${APP_URL}/api}
+      BCRYPT_ROUNDS: ${BCRYPT_ROUNDS:-12}
+      DOCS_REPO_PATH: /w4h-docs
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "node -e \"fetch('http://127.0.0.1:'+(process.env.PORT||2026)+'/config/status').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\"",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  app:
+    image: ghcr.io/${REGISTRY_OWNER:?set REGISTRY_OWNER in .env}/w4h-app:${W4H_VERSION:?set W4H_VERSION in .env}
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-5180}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  notebooks:
+    image: ghcr.io/${REGISTRY_OWNER:?set REGISTRY_OWNER in .env}/w4h-notebooks:${W4H_VERSION:?set W4H_VERSION in .env}
+    restart: unless-stopped
+    environment:
+      W4H_API_BASE: http://api:2026
+      W4H_API_KEY: ${W4H_API_KEY:-}
+      W4H_DATASET_ID: ${W4H_DATASET_ID:-sample-fitbit-csv}
+      W4H_PROJECT_ID: ${W4H_PROJECT_ID:-}
+      W4H_DAILY_WEAR_PCT: ${W4H_DAILY_WEAR_PCT:-60}
+      W4H_OVERALL_WEAR_PCT: ${W4H_OVERALL_WEAR_PCT:-60}
+      W4H_WEAR_WINDOWS: ${W4H_WEAR_WINDOWS:-08:00-20:00}
+      W4H_DEFAULT_WEIGHT_KG: ${W4H_DEFAULT_WEIGHT_KG:-70}
+    ports:
+      - "127.0.0.1:8888:8888"
+    depends_on:
+      api:
+        condition: service_healthy

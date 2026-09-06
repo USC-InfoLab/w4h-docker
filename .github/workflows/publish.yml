@@ -1,0 +1,88 @@
+name: publish-images
+
+# Cut a release by pushing a SemVer tag on main:
+#   git tag -a v1.2.3 -m "v1.2.3" && git push origin v1.2.3
+# Images are pushed to ghcr.io/${REGISTRY_OWNER}/{w4h-api,w4h-app,w4h-notebooks}
+# tagged  1.2.3  and  latest  (plus a rolling :buildcache layer-cache image).
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version without leading v, e.g. 1.2.3"
+        required: true
+
+concurrency:
+  group: publish-images
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      # GitHub account/org that owns the GHCR packages.
+      REGISTRY_OWNER: ${{ vars.REGISTRY_OWNER }}
+    steps:
+      - name: Resolve version
+        id: v
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "version=${{ github.event.inputs.version }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        with: { path: w4h-docker }
+      - uses: actions/checkout@v4
+        with: { repository: USC-InfoLab/w4h-api,  path: w4h-api,  token: ${{ secrets.WORKSPACE_REPO_TOKEN }} }
+      - uses: actions/checkout@v4
+        with: { repository: USC-InfoLab/w4h-app,  path: w4h-app,  token: ${{ secrets.WORKSPACE_REPO_TOKEN }} }
+      - uses: actions/checkout@v4
+        with: { repository: USC-InfoLab/w4h-docs, path: w4h-docs, token: ${{ secrets.WORKSPACE_REPO_TOKEN }} }
+      - uses: actions/checkout@v4
+        with: { repository: USC-InfoLab/w4h-sample-fitbit-csv,          path: w4h-sample-fitbit-csv,          token: ${{ secrets.WORKSPACE_REPO_TOKEN }} }
+      - uses: actions/checkout@v4
+        with: { repository: USC-InfoLab/w4h-sample-fitbit-csv-importer, path: w4h-sample-fitbit-csv-importer, token: ${{ secrets.WORKSPACE_REPO_TOKEN }} }
+      - uses: actions/checkout@v4
+        with: { repository: USC-InfoLab/w4h-fitbit-wear-compliance,     path: w4h-fitbit-wear-compliance,     token: ${{ secrets.WORKSPACE_REPO_TOKEN }} }
+      - uses: actions/checkout@v4
+        with: { repository: USC-InfoLab/w4h-compute-mets,               path: w4h-compute-mets,               token: ${{ secrets.WORKSPACE_REPO_TOKEN }} }
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ vars.REGISTRY_OWNER }}
+          password: ${{ secrets.GHCR_PAT }}
+
+      - name: Build and push
+        working-directory: w4h-docker
+        env:
+          W4H_VERSION: ${{ steps.v.outputs.version }}
+          GIT_COMMIT: ${{ github.sha }}
+        run: |
+          docker compose -f docker-compose.yml -f docker-compose.ci.yml build --push
+
+      - name: Record source commits
+        working-directory: ${{ github.workspace }}
+        run: |
+          {
+            echo "## w4h ${{ steps.v.outputs.version }}"
+            for r in w4h-docker w4h-api w4h-app w4h-docs \
+                     w4h-sample-fitbit-csv w4h-sample-fitbit-csv-importer \
+                     w4h-fitbit-wear-compliance w4h-compute-mets; do
+              printf '* %-32s %s\n' "$r" "$(git -C "$r" rev-parse HEAD)"
+            done
+          } | tee w4h-docker/release-${{ steps.v.outputs.version }}.txt >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ steps.v.outputs.version }}
+          path: w4h-docker/release-${{ steps.v.outputs.version }}.txt

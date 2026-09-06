@@ -1,2 +1,4 @@
 .env
 docker-compose.override.yml
+credentials.local.md
+release-*.txt
