@@ -38,21 +38,43 @@ jobs:
           fi
 
       - uses: actions/checkout@v4
-        with: { path: w4h-docker }
+        with:
+          path: w4h-docker
       - uses: actions/checkout@v4
-        with: { repository: USC-InfoLab/w4h-api,  path: w4h-api,  token: ${{ secrets.WORKSPACE_REPO_TOKEN }} }
+        with:
+          repository: USC-InfoLab/w4h-api
+          path: w4h-api
+          token: ${{ secrets.WORKSPACE_REPO_TOKEN }}
       - uses: actions/checkout@v4
-        with: { repository: USC-InfoLab/w4h-app,  path: w4h-app,  token: ${{ secrets.WORKSPACE_REPO_TOKEN }} }
+        with:
+          repository: USC-InfoLab/w4h-app
+          path: w4h-app
+          token: ${{ secrets.WORKSPACE_REPO_TOKEN }}
       - uses: actions/checkout@v4
-        with: { repository: USC-InfoLab/w4h-docs, path: w4h-docs, token: ${{ secrets.WORKSPACE_REPO_TOKEN }} }
+        with:
+          repository: USC-InfoLab/w4h-docs
+          path: w4h-docs
+          token: ${{ secrets.WORKSPACE_REPO_TOKEN }}
       - uses: actions/checkout@v4
-        with: { repository: USC-InfoLab/w4h-sample-fitbit-csv,          path: w4h-sample-fitbit-csv,          token: ${{ secrets.WORKSPACE_REPO_TOKEN }} }
+        with:
+          repository: USC-InfoLab/w4h-sample-fitbit-csv
+          path: w4h-sample-fitbit-csv
+          token: ${{ secrets.WORKSPACE_REPO_TOKEN }}
       - uses: actions/checkout@v4
-        with: { repository: USC-InfoLab/w4h-sample-fitbit-csv-importer, path: w4h-sample-fitbit-csv-importer, token: ${{ secrets.WORKSPACE_REPO_TOKEN }} }
+        with:
+          repository: USC-InfoLab/w4h-sample-fitbit-csv-importer
+          path: w4h-sample-fitbit-csv-importer
+          token: ${{ secrets.WORKSPACE_REPO_TOKEN }}
       - uses: actions/checkout@v4
-        with: { repository: USC-InfoLab/w4h-fitbit-wear-compliance,     path: w4h-fitbit-wear-compliance,     token: ${{ secrets.WORKSPACE_REPO_TOKEN }} }
+        with:
+          repository: USC-InfoLab/w4h-fitbit-wear-compliance
+          path: w4h-fitbit-wear-compliance
+          token: ${{ secrets.WORKSPACE_REPO_TOKEN }}
       - uses: actions/checkout@v4
-        with: { repository: USC-InfoLab/w4h-compute-mets,               path: w4h-compute-mets,               token: ${{ secrets.WORKSPACE_REPO_TOKEN }} }
+        with:
+          repository: USC-InfoLab/w4h-compute-mets
+          path: w4h-compute-mets
+          token: ${{ secrets.WORKSPACE_REPO_TOKEN }}
 
       - uses: docker/setup-buildx-action@v3
 
