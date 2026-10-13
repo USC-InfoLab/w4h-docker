@@ -28,6 +28,8 @@ Open these together via `w4h-repos.code-workspace` when changing cross-cutting b
 - The `notebooks` service is a **single-user convenience Jupyter** (ADR-015), not project notebook tracking (ADR-018) and not TRE JupyterHub (ADR-006).
 - W4H does **not** store `.ipynb` blobs. Further notebooks users add are theirs.
 - Catalog index of record is **`w4h.contributions`** in Postgres (seeded by `w4h-api`), not `registry/packages.json`.
+- **Request access** (ADR-028) needs SMTP and `APP_URL` in the `api` container, or the public form answers "temporarily unavailable". `ACCESS_REQUEST_ALLOWED_DOMAINS` (default `usc.edu`) and `REPORT_MAX_BYTES` (ADR-029) are passed through `docker-compose.yml`; keep that list in step with `w4h-api/.env.example`.
+- Contributions that need a **Python checkout** (importers, `run.sh`) cannot run inside the `api` container yet (MVP D-31); the Analytics-tab wear/METs summary refresh and charts need no Python and do work.
 
 ## This repository
 

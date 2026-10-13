@@ -25,6 +25,9 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-}
+      # Request access (ADR-028) and published reports (ADR-029)
+      ACCESS_REQUEST_ALLOWED_DOMAINS: ${ACCESS_REQUEST_ALLOWED_DOMAINS:-usc.edu}
+      REPORT_MAX_BYTES: ${REPORT_MAX_BYTES:-8388608}
     healthcheck:
       test:
         [
