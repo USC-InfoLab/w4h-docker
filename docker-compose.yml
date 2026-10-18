@@ -29,6 +29,11 @@ services:
       # Request access (ADR-028) and published reports (ADR-029)
       ACCESS_REQUEST_ALLOWED_DOMAINS: ${ACCESS_REQUEST_ALLOWED_DOMAINS:-usc.edu}
       REPORT_MAX_BYTES: ${REPORT_MAX_BYTES:-8388608}
+      CONTRIBUTION_RUNNER_REPO_ROOT: /app/persist/contributions
+      CONTRIBUTION_RUNNER_MODE: delegate
+      CONTRIBUTION_RUNNER_NOTEBOOKS_URL: http://notebooks:8899
+      CONTRIBUTION_RUNNER_API_BASE: http://api:2026
+      CONTRIBUTION_RUNNER_TOKEN: ${CONTRIBUTION_RUNNER_TOKEN:-w4h-dev-internal}
     healthcheck:
       test:
         [
@@ -74,6 +79,7 @@ services:
       W4H_OVERALL_WEAR_PCT: ${W4H_OVERALL_WEAR_PCT:-60}
       W4H_WEAR_WINDOWS: ${W4H_WEAR_WINDOWS:-08:00-20:00}
       W4H_DEFAULT_WEIGHT_KG: ${W4H_DEFAULT_WEIGHT_KG:-70}
+      CONTRIBUTION_RUNNER_TOKEN: ${CONTRIBUTION_RUNNER_TOKEN:-w4h-dev-internal}
     ports:
       - "127.0.0.1:8888:8888"
     depends_on:
