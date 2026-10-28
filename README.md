@@ -1,6 +1,6 @@
 # W4H Docker
 
-Docker Compose packaging for the **standalone (non-Spark)** W4H Toolkit: `app`, `api`, and a convenience Jupyter service that preloads the **w4h-sample-fitbit-csv-importer** contribution. **PostgreSQL is external** — you connect it through the **web UI** after the containers are running (same flow as bare-metal install).
+Docker Compose packaging for the **standalone (non-Spark)** W4H Toolkit: `app`, `api`, and a convenience Jupyter service that preloads the **w4h-sample-fitbit-csv-importer**, **w4h-fitbit-wear-compliance**, and **w4h-compute-mets** contributions. **PostgreSQL is external** — you connect it through the **web UI** after the containers are running (same flow as bare-metal install).
 
 See [ADR-015](https://github.com/USC-InfoLab/w4h-docs/blob/main/dev/ADR-015-docker-deployment-packaging.md) and `w4h-docs/guide/docker-deployment.md`.
 
@@ -10,12 +10,13 @@ See [ADR-015](https://github.com/USC-InfoLab/w4h-docs/blob/main/dev/ADR-015-dock
 |---|---|---|
 | `app` | Vue UI (nginx) — proxies `/api/` and `/docs-media/` | `http://127.0.0.1:5180` (default) |
 | `api` | Express API, auth, docs import, audit log | Internal only |
-| `notebooks` | Convenience Jupyter + **Fitbit CSV importer** contribution (ADR-018) | `127.0.0.1:8888` |
+| `notebooks` | Convenience Jupyter + three preloaded contributions: Fitbit CSV importer, wear compliance, METs (ADR-018) | `127.0.0.1:8888` |
 
 ## Prerequisites
 
 - Docker and Docker Compose
-- Sibling repos for **local builds**: `w4h-api`, `w4h-app`, `w4h-docs`, `w4h-sample-fitbit-csv`, `w4h-sample-fitbit-csv-importer`
+- Sibling repos for **local builds**: `w4h-api`, `w4h-app`, `w4h-docs`, `w4h-sample-fitbit-csv`, `w4h-sample-fitbit-csv-importer`, `w4h-fitbit-wear-compliance`, `w4h-compute-mets`
+- Local builds require `w4h-fitbit-wear-compliance` and `w4h-compute-mets` (both private) checked out next to `w4h-docker`, with read access to both repositories.
 - An external PostgreSQL instance you can reach from Docker (credentials with schema/table privileges)
 
 ## Quick start
@@ -57,33 +58,45 @@ Copy `.env.example` → `.env` only if you need overrides:
 | `APP_PORT` | `5180` | Host port (published on `127.0.0.1` only) |
 | `APP_URL` | `http://127.0.0.1:5180` | Public app URL (invites, docs placeholders) |
 | `API_PUBLIC_URL` | `{APP_URL}/api` | Public API URL for docs |
-| `SMTP_*` | empty | Optional outbound mail |
+| `SMTP_*` | empty | Optional outbound mail. Also required for **Request access** (ADR-028) |
+| `ACCESS_REQUEST_ALLOWED_DOMAINS` | `usc.edu` | Email domains allowed to request access (comma-separated, exact match) |
+| `REPORT_MAX_BYTES` | `8388608` | Largest published notebook report, in bytes (ADR-029; 8 MB) |
 | `W4H_API_KEY` | empty | For the bundled `notebooks` service after you generate a key in the UI |
 | `W4H_DATASET_ID` | `sample-fitbit-csv` | Catalog dataset id the preloaded importer notebook targets |
-| `VITE_JUPYTER_URL` | `http://127.0.0.1:8888` | Baked into the app image at build time; **not currently read or displayed anywhere in the app** — no frontend code consumes it yet. Kept as a placeholder build arg for a future "open Jupyter Lab" link. |
+| `W4H_PROJECT_ID`, `W4H_DAILY_WEAR_PCT`, `W4H_OVERALL_WEAR_PCT`, `W4H_WEAR_WINDOWS` | empty, `60`, `60`, `08:00-20:00` | Wear-compliance protocol settings for `wear_compliance.ipynb` |
+| `W4H_DEFAULT_WEIGHT_KG` | `70` | Fallback weight for `compute_mets.ipynb` when a subject has no logged weight nearby |
+| `CONTRIBUTION_RUNNER_TOKEN` | `w4h-dev-internal` | Dev-only shared secret between `api` and `notebooks`; change it on any shared host |
+| `VITE_JUPYTER_URL` | `http://127.0.0.1:8888` | Baked into the app image so **Managed JupyterLab** links work in the project workspace |
 
 **Do not** put database passwords in this file unless you intentionally want to pre-seed `./data/.env` yourself. Normal flow is UI-driven setup.
 
 `TOKEN_SECRET` is auto-generated on first database setup and stored in `./data/.env`.
 
-## Sample notebook
+## Preloaded notebooks
 
-The `notebooks` service starts with `docker compose up -d` (ADR-015). It preloads [`import_fitbit_csv.ipynb`](https://github.com/USC-InfoLab/w4h-sample-fitbit-csv-importer) from the Contributions catalog, plus the paired **w4h-sample-fitbit-csv** package. It is not a project notebook registry ([ADR-018](https://github.com/USC-InfoLab/w4h-docs/blob/main/dev/ADR-018-contributions-catalog.md)).
+The `notebooks` service starts with `docker compose up -d` (ADR-015). It preloads three notebooks in `/home/jovyan/work` from the Contributions catalog, plus the paired **w4h-sample-fitbit-csv** package. It is not a project notebook registry ([ADR-018](https://github.com/USC-InfoLab/w4h-docs/blob/main/dev/ADR-018-contributions-catalog.md)).
+
+| Notebook | Contribution |
+|---|---|
+| [`import_fitbit_csv.ipynb`](https://github.com/USC-InfoLab/w4h-sample-fitbit-csv-importer) | `w4h-sample-fitbit-csv-importer` |
+| `wear_compliance.ipynb` | `w4h-fitbit-wear-compliance` |
+| `compute_mets.ipynb` | `w4h-compute-mets` |
 
 ```bash
 # After login: Profile → API keys → generate key, add to .env:
 # W4H_API_KEY=w4h_sk_...
-docker compose restart notebooks
+docker compose up -d --force-recreate notebooks   # `restart` does not re-read .env
 docker compose logs notebooks   # Jupyter URL + token (append ?token=… to open Lab)
 ```
 
-Open `import_fitbit_csv.ipynb`. Create the target dataset in the UI (or use `W4H_DATASET_ID`) before running the import cells. To open Jupyter Lab, use the URL + token from `docker compose logs notebooks` above — there is no in-app link to it yet.
+Open `import_fitbit_csv.ipynb`. Create the target dataset in the UI (or use `W4H_DATASET_ID`) before running the import cells. Run the importer first: `wear_compliance.ipynb` and `compute_mets.ipynb` read the data it loads (see the [docker-deployment guide § Contribution notebooks](https://github.com/USC-InfoLab/w4h-docs/blob/main/guide/docker-deployment.md#contribution-notebooks-baked-into-notebooks) for their settings). The app’s **Managed JupyterLab** link (project workspace) points at `http://127.0.0.1:8888`; you still need the token from the logs.
 
 Researchers can also use **external** notebooks (local Jupyter, VS Code, HPC) with the same personal API key — the bundled service is convenience only.
 
 ## How it works
 
-- **UI → database:** Browser → `app` (nginx) → `api` → Postgres. DB credentials live in `./data/.env` inside the `api` container (`W4H_ENV_FILE=/app/data/.env`).
+- **UI → database:** Browser → `app` (nginx) → `api` → Postgres. DB credentials live in `./data/.env` on the host, mounted at `/app/persist/.env` inside the `api` container (`W4H_ENV_FILE=/app/persist/.env`).
+- **Host `./data` ownership:** the `api` entrypoint starts as root, runs `chown -R` on `/app/persist` (the host's `./data`) to the image's `w4h` user, then drops privileges. This is what prevents EACCES when the setup wizard saves `./data/.env`. After the first start, files in `./data` belong to that user; use `sudo` to edit or delete them.
 - **Docs:** `w4h-docs` is baked into the `api` image; imported on setup and on each start when DB is configured.
 - **Production app build:** `VITE_API_URL=/api/` — single origin, no per-deployment frontend rebuild.
 
@@ -106,9 +119,14 @@ Docker does not read `w4h-api/.env`. Copy the `DB_*` (and `TOKEN_SECRET` if pres
 
 - Credentials should persist in `w4h-docker/data/.env`. Do not delete `./data` unless you intend to reset.
 
+**Permission denied editing or deleting files in `./data`**
+
+- Expected after the first start: the `api` entrypoint chowns `./data` to the image's `w4h` user (see *How it works*). Use `sudo`.
+
 **Build fails — missing Dockerfile**
 
-- Layout must be `W4H/w4h-docker`, `W4H/w4h-api`, `W4H/w4h-app`, `W4H/w4h-docs`, plus the two Fitbit sample/importer repos for the `notebooks` image.
+- Layout must be `W4H/w4h-docker`, `W4H/w4h-api`, `W4H/w4h-app`, `W4H/w4h-docs`, plus the four sibling repos for the `notebooks` image: `w4h-sample-fitbit-csv`, `w4h-sample-fitbit-csv-importer`, `w4h-fitbit-wear-compliance`, and `w4h-compute-mets`.
+- `w4h-fitbit-wear-compliance` and `w4h-compute-mets` are private — clone them with an account that can read both, or the `notebooks` build fails.
 
 ## Out of scope
 
