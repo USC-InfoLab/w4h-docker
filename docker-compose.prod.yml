@@ -21,6 +21,14 @@ services:
       API_PUBLIC_URL: ${API_PUBLIC_URL:-${APP_URL}/api}
       BCRYPT_ROUNDS: ${BCRYPT_ROUNDS:-12}
       DOCS_REPO_PATH: /w4h-docs
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      # Request access (ADR-028) and published reports (ADR-029)
+      ACCESS_REQUEST_ALLOWED_DOMAINS: ${ACCESS_REQUEST_ALLOWED_DOMAINS:-usc.edu}
+      REPORT_MAX_BYTES: ${REPORT_MAX_BYTES:-8388608}
       CONTRIBUTION_RUNNER_REPO_ROOT: /app/persist/contributions
       CONTRIBUTION_RUNNER_MODE: delegate
       CONTRIBUTION_RUNNER_NOTEBOOKS_URL: http://notebooks:8899
