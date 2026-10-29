@@ -1,8 +1,6 @@
 # Built with: docker compose build api  (context: ../w4h-api, additional contexts docs + deploy)
 FROM node:22
 
-ARG GIT_COMMIT=unknown
-ENV GIT_COMMIT=${GIT_COMMIT}
 ENV DEBIAN_FRONTEND=noninteractive
 ENV TZ=Etc/UTC
 # Fixed, user-independent cache dir: install runs as root, the app runs as the
@@ -34,8 +32,8 @@ COPY --from=docs . /w4h-docs
 
 # gosu drops from root to the unprivileged w4h user after the entrypoint fixes
 # bind-mount ownership on /app/persist (see container-entrypoint.sh) — the
-# ./data host directory is created by whatever uid runs `docker compose up`,
-# which almost never matches the uid of the w4h system user inside the image,
+# ./data host directory belongs to whoever cloned the repo (or to root if Docker
+# created it), which almost never matches the uid of the w4h system user inside the image,
 # so a bind mount there needs a runtime chown, not just a build-time one.
 RUN apt-get update && apt-get install -y --no-install-recommends gosu \
   && rm -rf /var/lib/apt/lists/*
@@ -44,6 +42,11 @@ RUN groupadd --system w4h && useradd --system --gid w4h --home /app w4h \
   && mkdir -p /app/persist \
   && chown -R w4h:w4h /app \
   && chmod +x /container-entrypoint.sh
+
+# Declared last: an ENV that changes with every commit would invalidate every layer after it,
+# including the slow npm ci and playwright install above.
+ARG GIT_COMMIT=unknown
+ENV GIT_COMMIT=${GIT_COMMIT}
 
 EXPOSE 2026
 
