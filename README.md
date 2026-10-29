@@ -55,17 +55,17 @@ Copy `.env.example` → `.env` only if you need overrides:
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `APP_PORT` | `5180` | Host port (published on `127.0.0.1` only) |
-| `APP_URL` | `http://127.0.0.1:5180` | Public app URL (invites, docs placeholders) |
+| `APP_PORT` | `5180` | Host port. The dev compose publishes it on `127.0.0.1` only; `docker-compose.prod.yml` publishes it on all interfaces |
+| `APP_URL` | `http://127.0.0.1:5180` | Public app URL (invites, docs placeholders). Required by `docker-compose.prod.yml` |
 | `API_PUBLIC_URL` | `{APP_URL}/api` | Public API URL for docs |
-| `SMTP_*` | empty | Optional outbound mail. Also required for **Request access** (ADR-028) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_SECURE`, `SMTP_REPLY_TO` | empty (`SMTP_PORT` 587) | Optional outbound mail. Also required for **Request access** (ADR-028). Passed to `api` only when set here; a value set here wins over what Platform Admin → Settings saved to `./data/.env` |
 | `ACCESS_REQUEST_ALLOWED_DOMAINS` | `usc.edu` | Email domains allowed to request access (comma-separated, exact match) |
 | `REPORT_MAX_BYTES` | `8388608` | Largest published notebook report, in bytes (ADR-029; 8 MB) |
 | `W4H_API_KEY` | empty | For the bundled `notebooks` service after you generate a key in the UI |
 | `W4H_DATASET_ID` | `sample-fitbit-csv` | Catalog dataset id the preloaded importer notebook targets |
 | `W4H_PROJECT_ID`, `W4H_DAILY_WEAR_PCT`, `W4H_OVERALL_WEAR_PCT`, `W4H_WEAR_WINDOWS` | empty, `60`, `60`, `08:00-20:00` | Wear-compliance protocol settings for `wear_compliance.ipynb` |
 | `W4H_DEFAULT_WEIGHT_KG` | `70` | Fallback weight for `compute_mets.ipynb` when a subject has no logged weight nearby |
-| `VITE_JUPYTER_URL` | `http://127.0.0.1:8888` | Baked into the app image so **Managed JupyterLab** links work in the project workspace |
+| `VITE_JUPYTER_URL` | `http://127.0.0.1:8888` | Baked into the app image so **Managed JupyterLab** links work in the project workspace. Local builds only: published (GHCR) images always bake the default |
 
 **Do not** put database passwords in this file unless you intentionally want to pre-seed `./data/.env` yourself. Normal flow is UI-driven setup.
 

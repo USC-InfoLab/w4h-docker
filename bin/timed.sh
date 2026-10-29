@@ -4,10 +4,11 @@
 #   bin/timed.sh -f docker-compose.prod.yml   # prod pull path (build is a no-op)
 #
 # To see what layer caching saved after changing one component:
-#   bin/timed.sh                             # baseline
-#   touch ../w4h-api/routes/config.js        # simulate an API code change
-#   docker compose build --progress=plain 2>&1 | grep -E 'CACHED|npm ci|playwright'
-#   bin/timed.sh                             # rebuild — should be seconds, not minutes
+#   bin/timed.sh                                          # baseline
+#   echo '// cache probe' >> ../w4h-api/routes/config.js  # a real content edit (touch does not
+#                                                         # invalidate BuildKit's content-keyed cache)
+#   bin/timed.sh                                          # rebuild — should be seconds, not minutes
+#   sed -i '$d' ../w4h-api/routes/config.js               # remove the probe line
 set -e
 cd "$(dirname "$0")/.."
 

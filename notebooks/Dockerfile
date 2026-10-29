@@ -1,5 +1,5 @@
 # Built with: docker compose build notebooks
-# Contexts: deploy (this dir) + importer + sample + wearcompliance + mets (ADR-018 contributions).
+# Contexts: this dir + importer + sample + wearcompliance + mets (ADR-018 contributions).
 FROM quay.io/jupyter/minimal-notebook:latest
 
 USER root

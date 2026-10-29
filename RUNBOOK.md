@@ -11,10 +11,11 @@ has no Docker socket).
 From `w4h-docker/`:
 
 ```sh
-# One-time: the stale data/.env points DB_HOST at a host that doesn't exist,
-# which makes the api container hang 60s then exit unhealthy. Clear it so the
-# API boots without a DB and you configure Postgres in the browser wizard.
-sudo mv data/.env data/.env.bak        # data/ is owned by the container uid → sudo
+# Only if an old data/.env points DB_HOST at a host that no longer exists: the api
+# container retries for 60s, then exits. Move it aside so the API boots without a
+# DB and you configure Postgres in the browser wizard. A fresh clone has no
+# data/.env, so skip this line.
+sudo mv data/.env data/.env.bak        # data/ is owned by the container's w4h user → sudo
 
 docker compose build
 docker compose up -d --wait            # blocks until api is healthy, then starts app + notebooks
@@ -27,37 +28,27 @@ Open <http://127.0.0.1:5180> → **database setup wizard**:
 |---|---|
 | Host | `host.docker.internal` |
 | Port | `5432` |
-| User / Password | `postgres` / `admin123` |
-| Database | `w4h_local` — create first: `createdb -U postgres w4h_local` |
+| User / Password | A Postgres role that can create schemas and tables |
+| Database | e.g. `w4h_local` — create it first: `createdb -U <user> w4h_local` |
 
 A fresh `data/.env` (new `TOKEN_SECRET`) is written. Then create the initial **Super admin**.
 
 **If the wizard can't reach Postgres** (Linux host DB): `postgresql.conf` →
 `listen_addresses = '*'`; `pg_hba.conf` → `host all all 172.16.0.0/12 scram-sha-256`;
-reload. Test: `docker compose exec api node -e "new (require('pg').Client)({host:'host.docker.internal',port:5432,user:'postgres',password:'admin123',database:'w4h_local'}).connect().then(()=>console.log('ok')).catch(e=>{console.error(e.message);process.exit(1)})"`
+reload. Test: `PGUSER=<user> PGPASSWORD=<password> docker compose exec -e PGUSER -e PGPASSWORD api node -e "new (require('pg').Client)({host:'host.docker.internal',port:5432,database:'w4h_local'}).connect().then(()=>console.log('ok')).catch(e=>{console.error(e.message);process.exit(1)})"`
 
 **Verify:** `docker compose ps` → 3 up, `api (healthy)`;
 `curl -fsS http://127.0.0.1:5180/api/config/status` → JSON.
 
-The git-ignored `docker-compose.override.yml` (build `network: host`, VPN workaround) is
-picked up automatically for local builds and never ships.
+A git-ignored `docker-compose.override.yml` (for example build `network: host` as a VPN
+workaround) is picked up automatically by `docker compose`; it is never committed.
 
 ---
 
 ## 2. Credentials ledger
 
-All W4H logins live in **`w4h-docker/credentials.local.md`** (git-ignored). Fill it by hand.
-
-The **dev Super admin** row is also copied into `../w4h-app/.env` so the SPA prefills the
-Sign in form:
-
-```
-VITE_APP_ADMIN_EMAIL=...
-VITE_APP_ADMIN_NAME=...
-VITE_APP_ADMIN_PASSWORD=...
-```
-
-Rebuild the app after changing those: `docker compose build app && docker compose up -d app`.
+All W4H logins live in **`w4h-docker/credentials.local.md`** (git-ignored). Fill it by hand;
+nothing reads it automatically.
 
 ---
 
@@ -75,8 +66,15 @@ As Super admin at <http://127.0.0.1:5180>:
 Log in with email + password (`POST /users/login`, bcrypt). Reset later with
 `cd ../w4h-api && node bin/w4h reset-password <email>`.
 
-Real invite/reset emails (optional): set `SMTP_*` in `data/.env` (or Platform Admin →
-Settings), `docker compose restart api`.
+Real invite/reset emails (optional). Either:
+
+- Platform Admin → Settings: saved to `data/.env`, survives restarts; or
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` (and `SMTP_SECURE`,
+  `SMTP_REPLY_TO` if needed) in `w4h-docker/.env`, then `docker compose up -d api`
+  (`restart` does not re-read `.env`).
+
+Compose passes an `SMTP_*` variable only when it is set in `.env`, and a variable set there
+wins over `data/.env` (the API's dotenv never overrides an existing variable). Use one place.
 
 ---
 
@@ -88,8 +86,10 @@ SemVer tag on `w4h-docker`. Image version == tag.
 **One-time GitHub setup** (repo → Settings):
 - Variable `REGISTRY_OWNER` = your GitHub account/org that owns the packages.
 - Secret `GHCR_PAT` = personal access token with `write:packages` for that account.
-- Secret `WORKSPACE_REPO_TOKEN` = fine-grained PAT, read-only **Contents** on the 8
-  `USC-InfoLab/w4h-*` source repos (checked out by CI).
+- Secret `WORKSPACE_REPO_TOKEN` = fine-grained PAT, read-only **Contents** on the 7 sibling
+  repos CI checks out with it: `w4h-api`, `w4h-app`, `w4h-docs`, `w4h-sample-fitbit-csv`,
+  `w4h-sample-fitbit-csv-importer`, `w4h-fitbit-wear-compliance`, `w4h-compute-mets`.
+  (`w4h-docker` itself is checked out with the workflow's own token.)
 - After the first run: at `github.com/users/<owner>/packages`, set `w4h-api`, `w4h-app`,
   `w4h-notebooks` visibility and link each to this repo.
 
@@ -103,12 +103,21 @@ git push origin v1.2.3           # → .github/workflows/publish.yml builds + pu
 
 Produces `ghcr.io/<owner>/w4h-{api,app,notebooks}:1.2.3` and `:latest`, plus a
 `:buildcache` image (registry layer cache) and a `release-1.2.3.txt` artifact listing the
-exact source commits. `workflow_dispatch` with a `version` input does the same without a tag.
+exact source commits.
+
+The version must be SemVer (`1.2.3` or `1.2.3-rc.1`); the workflow fails on anything else.
+`workflow_dispatch` with a `version` input (no leading `v`) does the same without a tag and
+builds `w4h-docker` from the branch you dispatch on.
+
+Only `w4h-docker` is tagged. CI builds `w4h-api` from `master`, `w4h-app` from `main`, and the
+other siblings from their default branch, so re-running a tag can pick up newer sibling
+commits. `release-1.2.3.txt` records what was actually built.
 
 **No CI (manual):** with all sibling repos checked out next to `w4h-docker/`:
 
 ```sh
-REGISTRY_OWNER=<owner> W4H_VERSION=1.2.3 GIT_COMMIT=$(git rev-parse HEAD) \
+# GIT_COMMIT is what GET / on the API reports: use the w4h-api commit.
+REGISTRY_OWNER=<owner> W4H_VERSION=1.2.3 GIT_COMMIT=$(git -C ../w4h-api rev-parse HEAD) \
   docker compose -f docker-compose.yml -f docker-compose.ci.yml build --push
 ```
 
@@ -123,7 +132,8 @@ repos, no building — `docker-compose.prod.yml` only.
 # one-time
 git clone git@github.com:USC-InfoLab/w4h-docker.git && cd w4h-docker
 cp .env.example .env
-#   set REGISTRY_OWNER, W4H_VERSION=1.2.3, APP_PORT, APP_URL, API_PUBLIC_URL, SMTP_* 
+# required (compose refuses to start without them): REGISTRY_OWNER, W4H_VERSION=1.2.3, APP_URL=https://<host>
+# optional: APP_PORT, API_PUBLIC_URL, SMTP_* (see section 3)
 echo "$GHCR_PAT" | docker login ghcr.io -u <owner> --password-stdin   # if packages private
 mkdir -p data
 
@@ -135,7 +145,13 @@ docker compose -f docker-compose.prod.yml up -d --wait  # recreates only changed
 # first run only: open https://<host>/ → DB wizard → create Super admin
 ```
 
-Put a TLS-terminating reverse proxy (nginx/Caddy) in front of `app` (port `APP_PORT`).
+`docker-compose.prod.yml` publishes `app` on **all host interfaces** at `APP_PORT` (default
+5180); the dev stack binds `127.0.0.1` only. Put a TLS-terminating reverse proxy (nginx/Caddy)
+in front of it and block the port from outside.
+
+The `notebooks` service stays on `127.0.0.1:8888` (host only), and the published `app` image
+has `VITE_JUPYTER_URL=http://127.0.0.1:8888` baked in, so the Managed JupyterLab link works
+only for a browser on the production host itself.
 
 **Rollback:** set `W4H_VERSION` to the previous tag → `pull` (layers cached) → `up -d --wait`.
 **Backups:** `w4h-docker/data/` (holds `data/.env` with `TOKEN_SECRET` + DB creds) **and**
@@ -150,13 +166,14 @@ bin/timed.sh                              # local: build + up→healthy seconds
 bin/timed.sh -f docker-compose.prod.yml   # prod path: build is a no-op, times pull→healthy
 ```
 
-**Layer-cache check after changing one component:**
+**Layer-cache check after changing one component.** BuildKit keys `COPY` layers on file
+content, so `touch` changes nothing; make a real edit:
 
 ```sh
-bin/timed.sh                                                    # baseline
-touch ../w4h-api/routes/config.js
-docker compose build --progress=plain 2>&1 | grep -E 'CACHED|npm ci|playwright'
-bin/timed.sh                                                    # rebuild ≪ baseline
+bin/timed.sh                                            # baseline
+echo '// cache probe' >> ../w4h-api/routes/config.js    # a real content change
+bin/timed.sh                                            # far shorter: the dependency layer is reused
+sed -i '$d' ../w4h-api/routes/config.js                 # remove the probe line
 ```
 
 Both Dockerfiles copy `package*.json` and install deps **before** copying source, so editing
@@ -171,7 +188,7 @@ runners.
 
 | File | Purpose | Committed |
 |---|---|---|
-| `docker-compose.yml` | local build stack (now also carries `image:` names) | yes |
+| `docker-compose.yml` | local build stack (also carries the `image:` names) | yes |
 | `docker-compose.override.yml` | local build `network: host` (VPN workaround) | no |
 | `docker-compose.prod.yml` | production: pull images, no build | yes |
 | `docker-compose.ci.yml` | CI build overlay: registry cache + release tags | yes |
@@ -179,4 +196,4 @@ runners.
 | `bin/timed.sh` | build + up→healthy timing | yes |
 | `credentials.local.md` | all W4H logins (fill by hand) | no |
 | `.env` / `.env.example` | compose vars (`REGISTRY_OWNER`, `W4H_VERSION`, …) | `.env` no |
-| `data/` | persisted `data/.env`; owned by container uid (use `sudo`) | no |
+| `data/` | persisted `data/.env`; owned by the container's `w4h` user (use `sudo`) | no |

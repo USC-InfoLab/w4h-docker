@@ -35,7 +35,7 @@ COPY --from=docs . /w4h-docs
 # gosu drops from root to the unprivileged w4h user after the entrypoint fixes
 # bind-mount ownership on /app/persist (see container-entrypoint.sh) — the
 # ./data host directory is created by whatever uid runs `docker compose up`,
-# which almost never matches the w4h user's fixed uid 999 inside the image,
+# which almost never matches the uid of the w4h system user inside the image,
 # so a bind mount there needs a runtime chown, not just a build-time one.
 RUN apt-get update && apt-get install -y --no-install-recommends gosu \
   && rm -rf /var/lib/apt/lists/*
