@@ -2,6 +2,7 @@
 # Used by .github/workflows/publish.yml:
 #   docker compose -f docker-compose.yml -f docker-compose.ci.yml build --push
 # Requires env: REGISTRY_OWNER, W4H_VERSION, GIT_COMMIT (the w4h-api commit; GET / on the API reports it)
+# Optional: W4H_LATEST_TAG (default latest). publish.yml sets it to next for prerelease versions.
 services:
   api:
     build:
@@ -13,7 +14,7 @@ services:
         - type=registry,ref=ghcr.io/${REGISTRY_OWNER}/w4h-api:buildcache,mode=max
       tags:
         - ghcr.io/${REGISTRY_OWNER}/w4h-api:${W4H_VERSION}
-        - ghcr.io/${REGISTRY_OWNER}/w4h-api:latest
+        - ghcr.io/${REGISTRY_OWNER}/w4h-api:${W4H_LATEST_TAG:-latest}
 
   app:
     build:
@@ -23,7 +24,7 @@ services:
         - type=registry,ref=ghcr.io/${REGISTRY_OWNER}/w4h-app:buildcache,mode=max
       tags:
         - ghcr.io/${REGISTRY_OWNER}/w4h-app:${W4H_VERSION}
-        - ghcr.io/${REGISTRY_OWNER}/w4h-app:latest
+        - ghcr.io/${REGISTRY_OWNER}/w4h-app:${W4H_LATEST_TAG:-latest}
 
   notebooks:
     build:
@@ -33,4 +34,4 @@ services:
         - type=registry,ref=ghcr.io/${REGISTRY_OWNER}/w4h-notebooks:buildcache,mode=max
       tags:
         - ghcr.io/${REGISTRY_OWNER}/w4h-notebooks:${W4H_VERSION}
-        - ghcr.io/${REGISTRY_OWNER}/w4h-notebooks:latest
+        - ghcr.io/${REGISTRY_OWNER}/w4h-notebooks:${W4H_LATEST_TAG:-latest}

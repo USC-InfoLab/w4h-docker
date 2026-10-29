@@ -6,9 +6,12 @@ name: publish-images
 # tagged  1.2.3  and  latest  (plus a rolling :buildcache layer-cache image).
 #
 # The version must be SemVer (1.2.3 or 1.2.3-rc.1); anything else fails the run.
+# A prerelease moves :next, never :latest.
 # w4h-docker is built at the tagged commit. The sibling repos are NOT tagged:
 # w4h-api is built from master, w4h-app from main, the rest from their default
-# branch. release-<version>.txt (workflow artifact) records the exact commits.
+# branch (w4h-fitbit-wear-compliance's default is feature/wp2-cli).
+# release-<version>.txt (workflow artifact) records the exact commits.
+# Dispatch manually from main only: nothing else stops another branch moving :latest.
 
 on:
   push:
@@ -33,6 +36,14 @@ jobs:
       # GitHub account/org that owns the GHCR packages.
       REGISTRY_OWNER: ${{ vars.REGISTRY_OWNER }}
     steps:
+      - name: Check registry owner
+        # ghcr.io image names must be non-empty and lowercase; fail here, not at push after the build.
+        run: |
+          if [[ -z "$REGISTRY_OWNER" || "$REGISTRY_OWNER" != "${REGISTRY_OWNER,,}" ]]; then
+            echo "::error::Repository variable REGISTRY_OWNER must be set and lowercase, got: ${REGISTRY_OWNER@Q}"
+            exit 1
+          fi
+
       - name: Resolve version
         id: v
         # Untrusted text (dispatch input, tag name) reaches the shell only as an
@@ -53,43 +64,53 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
+      # persist-credentials: false on every checkout: api/Dockerfile copies w4h-docs/.git into
+      # the published image, and the default would leave WORKSPACE_REPO_TOKEN in .git/config.
       - uses: actions/checkout@v4
         with:
+          persist-credentials: false
           path: w4h-docker
       - uses: actions/checkout@v4
         with:
+          persist-credentials: false
           repository: USC-InfoLab/w4h-api
           path: w4h-api
           ref: master
           token: ${{ secrets.WORKSPACE_REPO_TOKEN }}
       - uses: actions/checkout@v4
         with:
+          persist-credentials: false
           repository: USC-InfoLab/w4h-app
           path: w4h-app
           ref: main
           token: ${{ secrets.WORKSPACE_REPO_TOKEN }}
       - uses: actions/checkout@v4
         with:
+          persist-credentials: false
           repository: USC-InfoLab/w4h-docs
           path: w4h-docs
           token: ${{ secrets.WORKSPACE_REPO_TOKEN }}
       - uses: actions/checkout@v4
         with:
+          persist-credentials: false
           repository: USC-InfoLab/w4h-sample-fitbit-csv
           path: w4h-sample-fitbit-csv
           token: ${{ secrets.WORKSPACE_REPO_TOKEN }}
       - uses: actions/checkout@v4
         with:
+          persist-credentials: false
           repository: USC-InfoLab/w4h-sample-fitbit-csv-importer
           path: w4h-sample-fitbit-csv-importer
           token: ${{ secrets.WORKSPACE_REPO_TOKEN }}
       - uses: actions/checkout@v4
         with:
+          persist-credentials: false
           repository: USC-InfoLab/w4h-fitbit-wear-compliance
           path: w4h-fitbit-wear-compliance
           token: ${{ secrets.WORKSPACE_REPO_TOKEN }}
       - uses: actions/checkout@v4
         with:
+          persist-credentials: false
           repository: USC-InfoLab/w4h-compute-mets
           path: w4h-compute-mets
           token: ${{ secrets.WORKSPACE_REPO_TOKEN }}
@@ -109,7 +130,10 @@ jobs:
         run: |
           # GET / on the API reports this value, so it is the w4h-api commit, not w4h-docker's.
           GIT_COMMIT="$(git -C ../w4h-api rev-parse HEAD)"
-          export GIT_COMMIT
+          # A prerelease must not move :latest.
+          W4H_LATEST_TAG=latest
+          case "$W4H_VERSION" in *-*) W4H_LATEST_TAG=next ;; esac
+          export GIT_COMMIT W4H_LATEST_TAG
           docker compose -f docker-compose.yml -f docker-compose.ci.yml build --push
 
       - name: Record source commits
@@ -117,14 +141,15 @@ jobs:
         env:
           VERSION: ${{ steps.v.outputs.version }}
         run: |
-          {
-            echo "## w4h $VERSION"
-            for r in w4h-docker w4h-api w4h-app w4h-docs \
-                     w4h-sample-fitbit-csv w4h-sample-fitbit-csv-importer \
-                     w4h-fitbit-wear-compliance w4h-compute-mets; do
-              printf '* %-32s %s\n' "$r" "$(git -C "$r" rev-parse HEAD)"
-            done
-          } | tee "w4h-docker/release-$VERSION.txt" >> "$GITHUB_STEP_SUMMARY"
+          # sha=$(...) is its own statement so a failed lookup aborts the step instead of printing a blank SHA.
+          report="## w4h $VERSION"
+          for r in w4h-docker w4h-api w4h-app w4h-docs \
+                   w4h-sample-fitbit-csv w4h-sample-fitbit-csv-importer \
+                   w4h-fitbit-wear-compliance w4h-compute-mets; do
+            sha=$(git -C "$r" rev-parse HEAD)
+            report+=$'\n'"$(printf '* %-32s %s' "$r" "$sha")"
+          done
+          printf '%s\n' "$report" | tee "w4h-docker/release-$VERSION.txt" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         with:
