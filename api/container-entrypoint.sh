@@ -11,4 +11,4 @@ if [ -d /app/persist ]; then
   chown -R w4h:w4h /app/persist
 fi
 
-exec gosu w4h node docker-entrypoint.mjs
+exec gosu w4h node /app/docker-entrypoint.mjs
