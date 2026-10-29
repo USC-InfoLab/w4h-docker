@@ -57,8 +57,8 @@ Copy `.env.example` → `.env` only if you need overrides:
 |---|---|---|
 | `APP_PORT` | `5180` | Host port. The dev compose publishes it on `127.0.0.1` only; `docker-compose.prod.yml` publishes it on all interfaces |
 | `APP_URL` | `http://127.0.0.1:5180` | Public app URL (invites, docs placeholders). Required by `docker-compose.prod.yml` |
-| `API_PUBLIC_URL` | `{APP_URL}/api` | Public API URL for docs |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_SECURE`, `SMTP_REPLY_TO` | empty (`SMTP_PORT` 587) | Optional outbound mail. Also required for **Request access** (ADR-028). Passed to `api` only when set here; a value set here wins over what Platform Admin → Settings saved to `./data/.env` |
+| `API_PUBLIC_URL` | `{APP_URL}/api` (prod compose); `http://127.0.0.1:5180/api` (dev compose) | Public API URL for docs |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_SECURE`, `SMTP_REPLY_TO` | empty (`SMTP_PORT` 587) | Optional outbound mail. Also required for **Request access** (ADR-028). Passed to `api` only when set here; a value set here wins over what Platform Admin → Settings saved to `./data/.env`, also after a restart. Leave unused lines out; a blank `SMTP_HOST=` counts as set |
 | `ACCESS_REQUEST_ALLOWED_DOMAINS` | `usc.edu` | Email domains allowed to request access (comma-separated, exact match) |
 | `REPORT_MAX_BYTES` | `8388608` | Largest published notebook report, in bytes (ADR-029; 8 MB) |
 | `W4H_API_KEY` | empty | For the bundled `notebooks` service after you generate a key in the UI |
@@ -112,7 +112,7 @@ Another Vite app may be listening on `[::1]:5173`. Use **`http://127.0.0.1:5180`
 
 **I already have `w4h-api/.env` with database settings**
 
-Docker does not read `w4h-api/.env`. Copy the `DB_*` (and `TOKEN_SECRET` if present) lines into `w4h-docker/data/.env`, then `docker compose restart api`.
+Docker does not read `w4h-api/.env`. Copy the `DB_*` (and `TOKEN_SECRET` if present) lines into `w4h-docker/data/.env` (use `sudo` after the first start: the directory then belongs to the container user), then `docker compose restart api`.
 
 **Lost config after `docker compose down`**
 

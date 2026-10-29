@@ -63,18 +63,22 @@ As Super admin at <http://127.0.0.1:5180>:
 3. Open the invite link → set name + password → account active. Record it in the ledger.
 4. Repeat for mailbox #2.
 
-Log in with email + password (`POST /users/login`, bcrypt). Reset later with
-`cd ../w4h-api && node bin/w4h reset-password <email>`.
+Log in with email + password (`POST /users/login`, bcrypt). To get someone back in, re-invite
+or edit them under Platform Admin → Users. `node bin/w4h reset-password` in `../w4h-api` is the
+interactive break-glass reset for an admin; it reads only `w4h-api/.env`, not `data/.env`, so it
+targets whatever database that file names.
 
 Real invite/reset emails (optional). Either:
 
 - Platform Admin → Settings: saved to `data/.env`, survives restarts; or
 - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` (and `SMTP_SECURE`,
-  `SMTP_REPLY_TO` if needed) in `w4h-docker/.env`, then `docker compose up -d api`
-  (`restart` does not re-read `.env`).
+  `SMTP_REPLY_TO` if needed) in `w4h-docker/.env`, then `docker compose up -d api` (dev
+  stack; add `-f docker-compose.prod.yml` on a production host. `restart` does not re-read `.env`).
 
 Compose passes an `SMTP_*` variable only when it is set in `.env`, and a variable set there
-wins over `data/.env` (the API's dotenv never overrides an existing variable). Use one place.
+wins over `data/.env` (the API's dotenv never overrides an existing variable). A Settings save
+made while an `.env` value is set only holds until the next `api` restart. Use one place, and
+leave unused `SMTP_*` lines out of `.env` rather than blank: `SMTP_HOST=` counts as set.
 
 ---
 
@@ -84,14 +88,15 @@ wins over `data/.env` (the API's dotenv never overrides an existing variable). U
 SemVer tag on `w4h-docker`. Image version == tag.
 
 **One-time GitHub setup** (repo → Settings):
-- Variable `REGISTRY_OWNER` = your GitHub account/org that owns the packages.
+- Variable `REGISTRY_OWNER` = your GitHub account/org that owns the packages, **lowercase**
+  (ghcr.io rejects mixed case; the workflow fails early if it is empty or not lowercase).
 - Secret `GHCR_PAT` = personal access token with `write:packages` for that account.
 - Secret `WORKSPACE_REPO_TOKEN` = fine-grained PAT, read-only **Contents** on the 7 sibling
   repos CI checks out with it: `w4h-api`, `w4h-app`, `w4h-docs`, `w4h-sample-fitbit-csv`,
   `w4h-sample-fitbit-csv-importer`, `w4h-fitbit-wear-compliance`, `w4h-compute-mets`.
   (`w4h-docker` itself is checked out with the workflow's own token.)
-- After the first run: at `github.com/users/<owner>/packages`, set `w4h-api`, `w4h-app`,
-  `w4h-notebooks` visibility and link each to this repo.
+- After the first run: at `github.com/users/<owner>/packages` (or `github.com/orgs/<owner>/packages`
+  for an org), set `w4h-api`, `w4h-app`, `w4h-notebooks` visibility and link each to this repo.
 
 **Cut a release:**
 
@@ -101,17 +106,19 @@ git tag -a v1.2.3 -m "v1.2.3"
 git push origin v1.2.3           # → .github/workflows/publish.yml builds + pushes
 ```
 
-Produces `ghcr.io/<owner>/w4h-{api,app,notebooks}:1.2.3` and `:latest`, plus a
-`:buildcache` image (registry layer cache) and a `release-1.2.3.txt` artifact listing the
-exact source commits.
+Produces `ghcr.io/<owner>/w4h-{api,app,notebooks}:1.2.3` and `:latest` (a prerelease such as
+`1.2.3-rc.1` is tagged `:next` instead, never `:latest`), plus a `:buildcache` image (registry
+layer cache) and a `release-1.2.3.txt` artifact listing the exact source commits.
 
 The version must be SemVer (`1.2.3` or `1.2.3-rc.1`); the workflow fails on anything else.
 `workflow_dispatch` with a `version` input (no leading `v`) does the same without a tag and
-builds `w4h-docker` from the branch you dispatch on.
+builds `w4h-docker` from the branch you dispatch on. Dispatch from `main` only: nothing else
+stops another branch from moving `:latest`.
 
 Only `w4h-docker` is tagged. CI builds `w4h-api` from `master`, `w4h-app` from `main`, and the
 other siblings from their default branch, so re-running a tag can pick up newer sibling
-commits. `release-1.2.3.txt` records what was actually built.
+commits. `w4h-fitbit-wear-compliance`'s default branch is `feature/wp2-cli`, so a release ships
+whatever is on it. `release-1.2.3.txt` records what was actually built.
 
 **No CI (manual):** with all sibling repos checked out next to `w4h-docker/`:
 
@@ -132,7 +139,7 @@ repos, no building — `docker-compose.prod.yml` only.
 # one-time
 git clone git@github.com:USC-InfoLab/w4h-docker.git && cd w4h-docker
 cp .env.example .env
-# required (compose refuses to start without them): REGISTRY_OWNER, W4H_VERSION=1.2.3, APP_URL=https://<host>
+# required (every compose command fails without them, including down and logs): REGISTRY_OWNER, W4H_VERSION=1.2.3, APP_URL=https://<host>
 # optional: APP_PORT, API_PUBLIC_URL, SMTP_* (see section 3)
 echo "$GHCR_PAT" | docker login ghcr.io -u <owner> --password-stdin   # if packages private
 mkdir -p data
@@ -179,7 +186,8 @@ sed -i '$d' ../w4h-api/routes/config.js                 # remove the probe line
 Both Dockerfiles copy `package*.json` and install deps **before** copying source, so editing
 `routes/*.js` or `src/*` reuses the dependency layer. The slow `api` layer
 (`npm ci --omit=dev` + `playwright install --with-deps chromium`, minutes) rebuilds only when
-`package-lock.json` changes. In CI the `:buildcache` registry image carries that layer between
+`package-lock.json` changes (`GIT_COMMIT` is declared after those layers, so a new API commit
+does not rebuild them). In CI the `:buildcache` registry image carries that layer between
 runners.
 
 ---
