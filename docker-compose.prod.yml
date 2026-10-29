@@ -3,7 +3,8 @@
 #   docker compose -f docker-compose.prod.yml pull
 #   docker compose -f docker-compose.prod.yml up -d --wait
 #
-# Required in .env:  REGISTRY_OWNER, W4H_VERSION  (see .env.example)
+# Required in .env:  REGISTRY_OWNER, W4H_VERSION, APP_URL  (see .env.example)
+# `app` is published on all host interfaces (APP_PORT); the dev compose binds 127.0.0.1.
 # Database credentials are set in the browser setup wizard and persisted to ./data/.env.
 services:
   api:
@@ -21,11 +22,16 @@ services:
       API_PUBLIC_URL: ${API_PUBLIC_URL:-${APP_URL}/api}
       BCRYPT_ROUNDS: ${BCRYPT_ROUNDS:-12}
       DOCS_REPO_PATH: /w4h-docs
-      SMTP_HOST: ${SMTP_HOST:-}
-      SMTP_PORT: ${SMTP_PORT:-587}
-      SMTP_USER: ${SMTP_USER:-}
-      SMTP_PASS: ${SMTP_PASS:-}
-      SMTP_FROM: ${SMTP_FROM:-}
+      # SMTP is passed only when set in .env. An empty value here would shadow the
+      # settings saved in Platform Admin -> Settings (./data/.env): dotenv never
+      # overrides a variable that already exists in the container.
+      SMTP_HOST:
+      SMTP_PORT:
+      SMTP_USER:
+      SMTP_PASS:
+      SMTP_FROM:
+      SMTP_SECURE:
+      SMTP_REPLY_TO:
       # Request access (ADR-028) and published reports (ADR-029)
       ACCESS_REQUEST_ALLOWED_DOMAINS: ${ACCESS_REQUEST_ALLOWED_DOMAINS:-usc.edu}
       REPORT_MAX_BYTES: ${REPORT_MAX_BYTES:-8388608}
