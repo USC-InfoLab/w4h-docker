@@ -65,7 +65,6 @@ Copy `.env.example` → `.env` only if you need overrides:
 | `W4H_DATASET_ID` | `sample-fitbit-csv` | Catalog dataset id the preloaded importer notebook targets |
 | `W4H_PROJECT_ID`, `W4H_DAILY_WEAR_PCT`, `W4H_OVERALL_WEAR_PCT`, `W4H_WEAR_WINDOWS` | empty, `60`, `60`, `08:00-20:00` | Wear-compliance protocol settings for `wear_compliance.ipynb` |
 | `W4H_DEFAULT_WEIGHT_KG` | `70` | Fallback weight for `compute_mets.ipynb` when a subject has no logged weight nearby |
-| `CONTRIBUTION_RUNNER_TOKEN` | `w4h-dev-internal` | Dev-only shared secret between `api` and `notebooks`; change it on any shared host |
 | `VITE_JUPYTER_URL` | `http://127.0.0.1:8888` | Baked into the app image so **Managed JupyterLab** links work in the project workspace |
 
 **Do not** put database passwords in this file unless you intentionally want to pre-seed `./data/.env` yourself. Normal flow is UI-driven setup.

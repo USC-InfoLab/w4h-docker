@@ -17,17 +17,11 @@ COPY --from=mets pyproject.toml README.md /tmp/mets/
 COPY --from=mets w4h_compute_mets /tmp/mets/w4h_compute_mets
 COPY --from=mets notebook /tmp/mets/notebook
 
-RUN pip install --no-cache-dir /tmp/importer /tmp/wearcompliance /tmp/mets fastapi uvicorn \
+RUN pip install --no-cache-dir /tmp/importer /tmp/wearcompliance /tmp/mets \
   && mkdir -p /home/jovyan/work \
   && cp /tmp/importer/notebook/import_fitbit_csv.ipynb /home/jovyan/work/import_fitbit_csv.ipynb \
   && cp /tmp/wearcompliance/notebook/wear_compliance.ipynb /home/jovyan/work/wear_compliance.ipynb \
   && cp /tmp/mets/notebook/compute_mets.ipynb /home/jovyan/work/compute_mets.ipynb
-
-# ADR-022 SS4 / MVP D-31: internal-only sidecar so w4h-api (no Python, ADR-015)
-# can delegate running a `runnable` contribution's run.sh to this container.
-COPY runner_server.py /home/jovyan/runner_server.py
-COPY before-notebook.d/10-runner-server.sh /usr/local/bin/before-notebook.d/10-runner-server.sh
-RUN chmod +x /usr/local/bin/before-notebook.d/10-runner-server.sh
 
 # wear_compliance.ipynb's first code cell does `pip install -e <repo root>[dev]`,
 # assuming it's opened from a git checkout with pyproject.toml nearby. In this
