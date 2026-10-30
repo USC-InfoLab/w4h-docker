@@ -23,52 +23,12 @@ RUN pip install --no-cache-dir /tmp/importer /tmp/wearcompliance /tmp/mets \
   && cp /tmp/wearcompliance/notebook/wear_compliance.ipynb /home/jovyan/work/wear_compliance.ipynb \
   && cp /tmp/mets/notebook/compute_mets.ipynb /home/jovyan/work/compute_mets.ipynb
 
-# wear_compliance.ipynb's first code cell does `pip install -e <repo root>[dev]`,
-# assuming it's opened from a git checkout with pyproject.toml nearby. In this
-# image the package is already installed (see `pip install /tmp/wearcompliance`
-# above) and no pyproject.toml exists under /home/jovyan, so that cell fails
-# outright — guard it to a no-op when the package already imports cleanly.
-RUN <<'PATCH'
-python3 - <<'PY'
-import json
-
-path = "/home/jovyan/work/wear_compliance.ipynb"
-with open(path) as f:
-    nb = json.load(f)
-
-guarded = (
-    "try:\n"
-    "    import w4h_fitbit_wear_compliance  # noqa: F401\n"
-    "    print(\"w4h_fitbit_wear_compliance already installed (baked into this image).\")\n"
-    "except ImportError:\n"
-    "    import subprocess\n"
-    "    import sys\n"
-    "    from pathlib import Path\n"
-    "\n"
-    "    root = Path.cwd()\n"
-    "    if not (root / \"pyproject.toml\").is_file():\n"
-    "        root = (root / \"..\").resolve()\n"
-    "    print(\"kernel:\", sys.executable)\n"
-    "    print(\"package:\", root)\n"
-    "    subprocess.check_call([sys.executable, \"-m\", \"pip\", \"install\", \"-e\", f\"{root}[dev]\"])\n"
-)
-
-patched = False
-for cell in nb["cells"]:
-    src = "".join(cell.get("source", []))
-    if cell.get("cell_type") == "code" and "pyproject.toml" in src and "subprocess.check_call" in src:
-        cell["source"] = guarded.splitlines(keepends=True)
-        patched = True
-        break
-
-if not patched:
-    raise SystemExit("wear_compliance.ipynb: expected pip-install cell not found — notebook may have changed upstream")
-
-with open(path, "w") as f:
-    json.dump(nb, f, indent=1)
-    f.write("\n")
-PY
-PATCH
+# The image no longer patches wear_compliance.ipynb: its first cell must skip
+# `pip install -e` when the package is already installed (w4h-fitbit-wear-compliance
+# PR #1, fix/notebook-install-guard). Fail the build, not the user's first cell,
+# if the checked-out wear-compliance ref predates that guard.
+RUN grep -q 'already installed' /home/jovyan/work/wear_compliance.ipynb \
+  || { echo "wear_compliance.ipynb has no install guard: check out a w4h-fitbit-wear-compliance ref that includes fix/notebook-install-guard" >&2; exit 1; }
 
 RUN chown -R ${NB_UID}:${NB_GID} /home/jovyan/work /home/jovyan/contrib \
   && rm -rf /tmp/importer /tmp/wearcompliance /tmp/mets
