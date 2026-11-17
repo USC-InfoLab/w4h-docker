@@ -13,7 +13,7 @@ set -e
 cd "$(dirname "$0")/.."
 
 t0=$(date +%s); docker compose "$@" build;        t1=$(date +%s)
-docker compose "$@" up -d --wait;                 t2=$(date +%s)
+docker compose "$@" up -d --wait --no-build;      t2=$(date +%s)
 
 echo
 echo "build:       $((t1 - t0))s"
