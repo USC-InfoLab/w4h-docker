@@ -1,6 +1,10 @@
+# Dev compose builds from the sibling checkouts. pull_policy: build makes `up`
+# rebuild (from cache) instead of pulling the GHCR tag in `image:`, even when
+# REGISTRY_OWNER is set; use docker-compose.prod.yml to run published images.
 services:
   api:
     image: ghcr.io/${REGISTRY_OWNER:-localhost}/w4h-api:${W4H_VERSION:-latest}
+    pull_policy: build
     build:
       context: ../w4h-api
       dockerfile: ../w4h-docker/api/Dockerfile
@@ -47,6 +51,7 @@ services:
 
   app:
     image: ghcr.io/${REGISTRY_OWNER:-localhost}/w4h-app:${W4H_VERSION:-latest}
+    pull_policy: build
     build:
       context: ../w4h-app
       dockerfile: ../w4h-docker/app/Dockerfile
@@ -62,6 +67,7 @@ services:
 
   notebooks:
     image: ghcr.io/${REGISTRY_OWNER:-localhost}/w4h-notebooks:${W4H_VERSION:-latest}
+    pull_policy: build
     build:
       context: ./notebooks
       additional_contexts:
