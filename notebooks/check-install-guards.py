@@ -5,6 +5,9 @@ next to the notebook, so an unguarded `pip install -e` cell fails on first run.
 The fix belongs in each contribution repo (try: import ... except ImportError);
 this script only fails the build when a checked-out ref lacks it. Only code-cell
 sources are read, so markdown or saved outputs cannot satisfy the check.
+
+ponytail: substring heuristic. A code cell that mentions "pip" (even "pipeline")
+must also contain "except ImportError". Parse the cell with ast if that misfires.
 """
 import json
 import sys

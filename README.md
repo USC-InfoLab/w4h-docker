@@ -57,15 +57,16 @@ Copy `.env.example` → `.env` only if you need overrides:
 | Variable | Default | Purpose |
 |---|---|---|
 | `REGISTRY_OWNER`, `W4H_VERSION` | `localhost`, `latest` | Name the images `ghcr.io/<owner>/w4h-*:<version>`. In `docker-compose.yml` they only name the local build (it never pulls); `docker-compose.prod.yml` requires both and pulls that tag |
+| `BCRYPT_ROUNDS` | `12` | bcrypt cost for password hashes |
 | `APP_PORT` | `5180` | Host port. The dev compose publishes it on `127.0.0.1` only; `docker-compose.prod.yml` publishes it on all interfaces |
 | `APP_URL` | `http://127.0.0.1:5180` | Public app URL (invites, docs placeholders). Required by `docker-compose.prod.yml` |
 | `API_PUBLIC_URL` | `{APP_URL}/api` (prod compose); `http://127.0.0.1:5180/api` (dev compose) | Public API URL for docs |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_SECURE`, `SMTP_REPLY_TO` | empty (`SMTP_PORT` 587) | Optional outbound mail. Also required for **Request access** (ADR-028). Passed to `api` only when set here; a value set here wins over what Platform Admin → Settings saved to `./data/.env`, also after a restart. Leave unused lines out; a blank `SMTP_HOST=` counts as set |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_SECURE`, `SMTP_REPLY_TO` | empty (`SMTP_PORT` 587) | Optional outbound mail. Also required for **Request access** (ADR-028). Passed to `api` only when set here; a value set here (or exported in the shell) overrides Platform Admin → Settings: a Settings save works until the next `api` restart, then this value applies again. Leave unused lines out; a blank `SMTP_HOST=` counts as set |
 | `ACCESS_REQUEST_ALLOWED_DOMAINS` | `usc.edu` | Email domains allowed to request access (comma-separated, exact match) |
 | `REPORT_MAX_BYTES` | `8388608` | Largest published notebook report, in bytes (ADR-029; 8 MB) |
 | `W4H_API_KEY` | empty | For the bundled `notebooks` service after you generate a key in the UI |
 | `W4H_DATASET_ID` | `sample-fitbit-csv` | Catalog dataset id the preloaded importer notebook targets |
-| `W4H_PROJECT_ID`, `W4H_DAILY_WEAR_PCT`, `W4H_OVERALL_WEAR_PCT`, `W4H_WEAR_WINDOWS` | empty, `60`, `60`, `08:00-20:00` | Wear-compliance protocol settings for `wear_compliance.ipynb` |
+| `W4H_PROJECT_ID`, `W4H_DAILY_WEAR_PCT`, `W4H_OVERALL_WEAR_PCT`, `W4H_WEAR_WINDOWS` | empty, `60`, `60`, `08:00-20:00` | Wear-compliance protocol settings for `wear_compliance.ipynb`; `compute_mets.ipynb` also reads `W4H_PROJECT_ID` |
 | `W4H_DEFAULT_WEIGHT_KG` | `70` | Fallback weight for `compute_mets.ipynb` when a subject has no logged weight nearby |
 | `VITE_JUPYTER_URL` | `http://127.0.0.1:8888` | Baked into the app image so **Managed JupyterLab** links work in the project workspace. Local builds only: published (GHCR) images always bake the default |
 
@@ -90,7 +91,7 @@ docker compose up -d --no-build --force-recreate notebooks   # `restart` does no
 docker compose logs notebooks   # Jupyter URL + token (append ?token=… to open Lab)
 ```
 
-Open `import_fitbit_csv.ipynb`. Create the target dataset in the UI (or use `W4H_DATASET_ID`) before running the import cells. Run the importer first: `wear_compliance.ipynb` and `compute_mets.ipynb` read the data it loads (see the [docker-deployment guide § Contribution notebooks](https://github.com/USC-InfoLab/w4h-docs/blob/main/guide/docker-deployment.md#contribution-notebooks-baked-into-notebooks) for their settings). The app’s **Managed JupyterLab** link (project workspace) points at `http://127.0.0.1:8888`; you still need the token from the logs.
+Open `import_fitbit_csv.ipynb`. Create the target dataset in the UI (or use `W4H_DATASET_ID`) before running the import cells. Run the importer first: `wear_compliance.ipynb` and `compute_mets.ipynb` read the data it loads (see the [docker-deployment guide § Contribution notebooks](https://github.com/USC-InfoLab/w4h-docs/blob/main/guide/docker-deployment.md), section "Contribution notebooks", for their settings). The app’s **Managed JupyterLab** link (project workspace) points at `http://127.0.0.1:8888`; you still need the token from the logs.
 
 Researchers can also use **external** notebooks (local Jupyter, VS Code, HPC) with the same personal API key — the bundled service is convenience only.
 
@@ -105,7 +106,7 @@ Researchers can also use **external** notebooks (local Jupyter, VS Code, HPC) wi
 
 | File | Use | Images |
 |---|---|---|
-| `docker-compose.yml` | Local build and dev, needs the sibling checkouts | Built locally and tagged `ghcr.io/${REGISTRY_OWNER:-localhost}/w4h-{api,app,notebooks}:${W4H_VERSION:-latest}`. `pull_policy: build`: `up` always builds and never pulls, even when `REGISTRY_OWNER` is set |
+| `docker-compose.yml` | Local build and dev, needs the sibling checkouts | Built locally and tagged `ghcr.io/${REGISTRY_OWNER:-localhost}/w4h-{api,app,notebooks}:${W4H_VERSION:-latest}`. `pull_policy: build`: `up` always builds (unless `--no-build`) and never pulls, even when `REGISTRY_OWNER` is set |
 | `docker-compose.prod.yml` | Production host, no sibling checkouts | Pulled from GHCR (`REGISTRY_OWNER`, `W4H_VERSION`, `APP_URL` required); never built. Use it alone: `docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d --wait` |
 | `docker-compose.ci.yml` | Overlay for `.github/workflows/publish.yml` only | `docker compose -f docker-compose.yml -f docker-compose.ci.yml build --push`: adds the registry build cache and the `<version>` + `latest` (or `next` for prereleases) tags |
 
@@ -147,7 +148,7 @@ Docker does not read `w4h-api/.env`. Copy the `DB_*` (and `TOKEN_SECRET` if pres
 
 **Code changes do not show up / `up` tries to pull from `ghcr.io`**
 
-- With `docker-compose.yml`, `up` always rebuilds from the sibling checkouts. If you see a pull, you are running `docker-compose.prod.yml` (published images) or an old copy of `docker-compose.yml` without `pull_policy: build`.
+- With `docker-compose.yml`, `up` always rebuilds from the sibling checkouts (unless you pass `--no-build`). If you see a pull, you are running `docker-compose.prod.yml` (published images) or an old copy of `docker-compose.yml` without `pull_policy: build`.
 
 ## Out of scope
 

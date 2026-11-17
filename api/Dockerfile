@@ -36,7 +36,7 @@ COPY --from=deploy docker-entrypoint.mjs ./docker-entrypoint.mjs
 COPY --from=deploy container-entrypoint.sh /container-entrypoint.sh
 
 # Docs markdown baked in at build time from the sibling w4h-docs checkout,
-# resolved by DOCS_REPO_PATH=../w4h-docs (default in .env.example) relative to /app.
+# found via DOCS_REPO_PATH, which both compose files set to /w4h-docs.
 COPY --from=docs . /w4h-docs
 
 RUN groupadd --system w4h && useradd --system --gid w4h --home /app w4h \

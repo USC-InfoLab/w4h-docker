@@ -23,7 +23,7 @@ RUN pip install --no-cache-dir /tmp/importer /tmp/wearcompliance /tmp/mets \
   && cp /tmp/wearcompliance/notebook/wear_compliance.ipynb /home/jovyan/work/wear_compliance.ipynb \
   && cp /tmp/mets/notebook/compute_mets.ipynb /home/jovyan/work/compute_mets.ipynb
 
-# The image does not patch the notebooks: each one's install cell must skip
+# The image does not patch the notebooks: any install cell must skip
 # `pip install -e` when the package is already installed (for wear compliance:
 # w4h-fitbit-wear-compliance PR #1, fix/notebook-install-guard). Fail the build,
 # not the user's first cell, if a checked-out ref lacks that guard.
