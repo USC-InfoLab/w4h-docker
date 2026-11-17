@@ -23,9 +23,10 @@ See [ADR-015](https://github.com/USC-InfoLab/w4h-docs/blob/main/dev/ADR-015-dock
 
 ```bash
 cd w4h-docker
-docker compose build
-docker compose up -d
+docker compose up -d --wait
 ```
+
+`up` builds all three images from the sibling checkouts every time (`pull_policy: build`); unchanged layers come from the build cache, so a rebuild after a sibling change is the only slow one. To run published images instead, see [Compose files and images](#compose-files-and-images).
 
 Open **http://127.0.0.1:5180** (default `APP_PORT`).
 
@@ -55,6 +56,7 @@ Copy `.env.example` → `.env` only if you need overrides:
 
 | Variable | Default | Purpose |
 |---|---|---|
+| `REGISTRY_OWNER`, `W4H_VERSION` | `localhost`, `latest` | Name the images `ghcr.io/<owner>/w4h-*:<version>`. In `docker-compose.yml` they only name the local build (it never pulls); `docker-compose.prod.yml` requires both and pulls that tag |
 | `APP_PORT` | `5180` | Host port. The dev compose publishes it on `127.0.0.1` only; `docker-compose.prod.yml` publishes it on all interfaces |
 | `APP_URL` | `http://127.0.0.1:5180` | Public app URL (invites, docs placeholders). Required by `docker-compose.prod.yml` |
 | `API_PUBLIC_URL` | `{APP_URL}/api` (prod compose); `http://127.0.0.1:5180/api` (dev compose) | Public API URL for docs |
@@ -99,6 +101,18 @@ Researchers can also use **external** notebooks (local Jupyter, VS Code, HPC) wi
 - **Docs:** `w4h-docs` is baked into the `api` image; imported on setup and on each start when DB is configured.
 - **Production app build:** `VITE_API_URL=/api/` — single origin, no per-deployment frontend rebuild.
 
+## Compose files and images
+
+| File | Use | Images |
+|---|---|---|
+| `docker-compose.yml` | Local build and dev, needs the sibling checkouts | Built locally and tagged `ghcr.io/${REGISTRY_OWNER:-localhost}/w4h-{api,app,notebooks}:${W4H_VERSION:-latest}`. `pull_policy: build`: `up` always builds and never pulls, even when `REGISTRY_OWNER` is set |
+| `docker-compose.prod.yml` | Production host, no sibling checkouts | Pulled from GHCR (`REGISTRY_OWNER`, `W4H_VERSION`, `APP_URL` required); never built. Use it alone: `docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d --wait` |
+| `docker-compose.ci.yml` | Overlay for `.github/workflows/publish.yml` only | `docker compose -f docker-compose.yml -f docker-compose.ci.yml build --push`: adds the registry build cache and the `<version>` + `latest` (or `next` for prereleases) tags |
+
+Releases: pushing a `v*` tag (or a manual dispatch from `main`) runs `publish.yml`. It builds `w4h-docker` at the tag, `w4h-api` from `master`, `w4h-app` from `main`, and the other siblings from their default branches, then records every commit in the `release-<version>.txt` workflow artifact.
+
+The `notebooks` build checks that `wear_compliance.ipynb` guards its own `pip install` cell (the image no longer patches it). A `w4h-fitbit-wear-compliance` checkout without that guard fails the build; see Troubleshooting.
+
 ## Troubleshooting
 
 **Setup wizard cannot reach Postgres**
@@ -126,6 +140,14 @@ Docker does not read `w4h-api/.env`. Copy the `DB_*` (and `TOKEN_SECRET` if pres
 
 - Layout must be `W4H/w4h-docker`, `W4H/w4h-api`, `W4H/w4h-app`, `W4H/w4h-docs`, plus the four sibling repos for the `notebooks` image: `w4h-sample-fitbit-csv`, `w4h-sample-fitbit-csv-importer`, `w4h-fitbit-wear-compliance`, and `w4h-compute-mets`.
 - `w4h-fitbit-wear-compliance` and `w4h-compute-mets` are private — clone them with an account that can read both, or the `notebooks` build fails.
+
+**`notebooks` build fails: `wear_compliance.ipynb has no install guard`**
+
+- The `w4h-fitbit-wear-compliance` checkout predates its install-guard fix (PR #1, branch `fix/notebook-install-guard`). Check out a ref that includes it, or `feature/wp2-cli` once that PR is merged. CI builds the default branch, so the same applies to releases.
+
+**Code changes do not show up / `up` tries to pull from `ghcr.io`**
+
+- With `docker-compose.yml`, `up` always rebuilds from the sibling checkouts. If you see a pull, you are running `docker-compose.prod.yml` (published images) or an old copy of `docker-compose.yml` without `pull_policy: build`.
 
 ## Out of scope
 

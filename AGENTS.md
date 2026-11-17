@@ -43,11 +43,21 @@ Open these together via `w4h-repos.code-workspace` when changing cross-cutting b
 
 Default published ports: app `127.0.0.1:5180` and notebooks `127.0.0.1:8888` (`docker-compose.prod.yml` publishes the app on all interfaces).
 
+| Compose file | Role |
+|---|---|
+| `docker-compose.yml` | Local build from sibling checkouts. Every service has `image:` + `build:` + `pull_policy: build`: `up` builds, never pulls |
+| `docker-compose.prod.yml` | Production: pulls `ghcr.io/$REGISTRY_OWNER/w4h-*:$W4H_VERSION`, no `build:`. Used on its own, never merged with the dev file |
+| `docker-compose.ci.yml` | Overlay merged with `docker-compose.yml` by `.github/workflows/publish.yml` (`build --push`): registry cache + release tags |
+
 ## Change discipline
 
 - Keep Dockerfiles and compose scoped to packaging — do not duplicate API or app business logic here.
 - When the Contributions catalog changes which tool is the Docker demo, update `notebooks/Dockerfile`, README, and `w4h-docs/guide/docker-deployment.md` together.
 - Do not commit `./data/.env` (database credentials after UI setup).
+- New services in `docker-compose.yml` get `pull_policy: build` alongside `image:` + `build:`; the prod file gets the same `image:` with no `build:`.
+- An env var passed to `api` or `notebooks` goes in `docker-compose.yml`, `docker-compose.prod.yml`, `.env.example` and the README table together. Never pass an empty value (`VAR: ${VAR:-}`) for anything `./data/.env` can also set: the container value shadows the file (dotenv does not override).
+- The images bake sibling files as they are; do not patch sibling content at build time. Fix it in the sibling repo; a build-time check (like the `wear_compliance.ipynb` guard check in `notebooks/Dockerfile`) is fine.
+- Verify a packaging change before pushing: `docker compose config --quiet` for the dev file, the prod file (with `REGISTRY_OWNER`, `W4H_VERSION`, `APP_URL` set) and `-f docker-compose.yml -f docker-compose.ci.yml`; then build and cold-start under a separate `COMPOSE_PROJECT_NAME` with an empty `./data` and a throwaway Postgres. Never cold-start against a real `./data`: the entrypoint chowns it.
 
 ## Cross-repo changes
 
