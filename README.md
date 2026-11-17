@@ -86,7 +86,7 @@ The `notebooks` service starts with `docker compose up -d` (ADR-015). It preload
 ```bash
 # After login: Profile → API keys → generate key, add to .env:
 # W4H_API_KEY=w4h_sk_...
-docker compose up -d --force-recreate notebooks   # `restart` does not re-read .env
+docker compose up -d --no-build --force-recreate notebooks   # `restart` does not re-read .env; --no-build skips the rebuild
 docker compose logs notebooks   # Jupyter URL + token (append ?token=… to open Lab)
 ```
 
@@ -111,7 +111,7 @@ Researchers can also use **external** notebooks (local Jupyter, VS Code, HPC) wi
 
 Releases: pushing a `v*` tag (or a manual dispatch from `main`) runs `publish.yml`. It builds `w4h-docker` at the tag, `w4h-api` from `master`, `w4h-app` from `main`, and the other siblings from their default branches, then records every commit in the `release-<version>.txt` workflow artifact.
 
-The `notebooks` build checks that `wear_compliance.ipynb` guards its own `pip install` cell (the image no longer patches it). A `w4h-fitbit-wear-compliance` checkout without that guard fails the build; see Troubleshooting.
+The `notebooks` build checks that every preloaded notebook guards its own `pip install` cell (`notebooks/check-install-guards.py`; the image patches nothing). A contribution checkout without that guard fails the build; see Troubleshooting.
 
 ## Troubleshooting
 
@@ -141,7 +141,7 @@ Docker does not read `w4h-api/.env`. Copy the `DB_*` (and `TOKEN_SECRET` if pres
 - Layout must be `W4H/w4h-docker`, `W4H/w4h-api`, `W4H/w4h-app`, `W4H/w4h-docs`, plus the four sibling repos for the `notebooks` image: `w4h-sample-fitbit-csv`, `w4h-sample-fitbit-csv-importer`, `w4h-fitbit-wear-compliance`, and `w4h-compute-mets`.
 - `w4h-fitbit-wear-compliance` and `w4h-compute-mets` are private — clone them with an account that can read both, or the `notebooks` build fails.
 
-**`notebooks` build fails: `wear_compliance.ipynb has no install guard`**
+**`notebooks` build fails: `Unguarded pip-install cell in: …wear_compliance.ipynb`**
 
 - The `w4h-fitbit-wear-compliance` checkout predates its install-guard fix (PR #1, branch `fix/notebook-install-guard`). Check out a ref that includes it, or `feature/wp2-cli` once that PR is merged. CI builds the default branch, so the same applies to releases.
 

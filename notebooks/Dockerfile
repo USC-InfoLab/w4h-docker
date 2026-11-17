@@ -23,12 +23,13 @@ RUN pip install --no-cache-dir /tmp/importer /tmp/wearcompliance /tmp/mets \
   && cp /tmp/wearcompliance/notebook/wear_compliance.ipynb /home/jovyan/work/wear_compliance.ipynb \
   && cp /tmp/mets/notebook/compute_mets.ipynb /home/jovyan/work/compute_mets.ipynb
 
-# The image no longer patches wear_compliance.ipynb: its first cell must skip
-# `pip install -e` when the package is already installed (w4h-fitbit-wear-compliance
-# PR #1, fix/notebook-install-guard). Fail the build, not the user's first cell,
-# if the checked-out wear-compliance ref predates that guard.
-RUN grep -q 'already installed' /home/jovyan/work/wear_compliance.ipynb \
-  || { echo "wear_compliance.ipynb has no install guard: check out a w4h-fitbit-wear-compliance ref that includes fix/notebook-install-guard" >&2; exit 1; }
+# The image does not patch the notebooks: each one's install cell must skip
+# `pip install -e` when the package is already installed (for wear compliance:
+# w4h-fitbit-wear-compliance PR #1, fix/notebook-install-guard). Fail the build,
+# not the user's first cell, if a checked-out ref lacks that guard.
+COPY check-install-guards.py /tmp/check-install-guards.py
+RUN python3 /tmp/check-install-guards.py /home/jovyan/work/*.ipynb \
+  && rm /tmp/check-install-guards.py
 
 RUN chown -R ${NB_UID}:${NB_GID} /home/jovyan/work /home/jovyan/contrib \
   && rm -rf /tmp/importer /tmp/wearcompliance /tmp/mets

@@ -12,11 +12,13 @@
 set -e
 cd "$(dirname "$0")/.."
 
-t0=$(date +%s); docker compose "$@" build;        t1=$(date +%s)
+t0=$(date +%s)
+docker compose "$@" pull --ignore-buildable   # prod file: fetch the published tag, not a stale local image
+docker compose "$@" build;                        t1=$(date +%s)
 docker compose "$@" up -d --wait --no-build;      t2=$(date +%s)
 
 echo
-echo "build:       $((t1 - t0))s"
+echo "pull+build:  $((t1 - t0))s"
 echo "up->healthy: $((t2 - t1))s"
 echo "total:       $((t2 - t0))s"
 echo
