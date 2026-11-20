@@ -47,6 +47,7 @@ Default published ports: app `127.0.0.1:5180` (`APP_BIND`, `APP_PORT`) and noteb
 |---|---|
 | `docker-compose.yml` | Every install: `image:` only (`ghcr.io/${REGISTRY_OWNER:-usc-infolab}/w4h-*:${W4H_VERSION:-latest}`), no `build:`; `up` pulls only missing images (`docker compose pull` to refresh) |
 | `docker-compose.build.yml` | Overlay for local builds: `build:` + `pull_policy: build` per service, tag `${W4H_VERSION:-dev}`; `up` builds, never pulls |
+| `docker-compose.builtin.yml` | Overlay for the built-in database (ADR-031): `db` service, `secrets/pg_password` for `api` and `db`. Opt-in, so installs without the secret file still start |
 | `docker-compose.ci.yml` | Overlay on top of the build overlay for `.github/workflows/publish.yml` (`build --push`): registry cache + release tags |
 
 ## Change discipline
@@ -57,7 +58,7 @@ Default published ports: app `127.0.0.1:5180` (`APP_BIND`, `APP_PORT`) and noteb
 - New services get `image:` in `docker-compose.yml` and `build:` + `pull_policy: build` in `docker-compose.build.yml`; never `build:` in the base file.
 - An env var passed to `api` or `notebooks` goes in `docker-compose.yml`, `.env.example` and the README table together. Never pass an empty value (`VAR: ${VAR:-}`) for anything `./data/.env` can also set: the container value shadows the file (dotenv does not override).
 - The images bake sibling files as they are; do not patch sibling content at build time. Fix it in the sibling repo; a build-time check (like `notebooks/check-install-guards.py`) is fine.
-- Verify a packaging change before pushing: `docker compose config --quiet` for `docker-compose.yml`, `-f docker-compose.yml -f docker-compose.build.yml` and `-f docker-compose.yml -f docker-compose.build.yml -f docker-compose.ci.yml`; then build and cold-start under a separate `COMPOSE_PROJECT_NAME` with an empty `./data` and a throwaway Postgres. Never cold-start against a real root-owned `./data`: the entrypoint chowns it.
+- Verify a packaging change before pushing: `docker compose config --quiet` for `docker-compose.yml`, `-f docker-compose.yml -f docker-compose.build.yml`, `-f docker-compose.yml -f docker-compose.build.yml -f docker-compose.ci.yml` and `-f docker-compose.yml -f docker-compose.builtin.yml`; then build and cold-start under a separate `COMPOSE_PROJECT_NAME` with an empty `./data` and a throwaway Postgres. Never cold-start against a real root-owned `./data`: the entrypoint chowns it.
 
 ## Cross-repo changes
 

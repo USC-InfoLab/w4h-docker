@@ -2,6 +2,8 @@
 # To build from the sibling checkouts, add docker-compose.build.yml:
 #   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --wait
 # (or set COMPOSE_FILE=docker-compose.yml:docker-compose.build.yml in .env).
+name: w4h
+
 services:
   api:
     image: ghcr.io/${REGISTRY_OWNER:-usc-infolab}/w4h-api:${W4H_VERSION:-latest}
@@ -31,6 +33,8 @@ services:
       # Request access (ADR-028) and published reports (ADR-029)
       ACCESS_REQUEST_ALLOWED_DOMAINS: ${ACCESS_REQUEST_ALLOWED_DOMAINS:-usc.edu}
       REPORT_MAX_BYTES: ${REPORT_MAX_BYTES:-8388608}
+      # Mailbox for "Send to W4H team" usage exports (ADR-031); passed only when set.
+      TELEMETRY_TO:
     healthcheck:
       test:
         [

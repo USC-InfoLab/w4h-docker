@@ -1,0 +1,45 @@
+# Built-in PostgreSQL overlay (ADR-031): adds the `db` service and hands its password to api.
+#   docker compose -f docker-compose.yml -f docker-compose.builtin.yml up -d --wait
+# (or COMPOSE_FILE=docker-compose.yml:docker-compose.builtin.yml in .env; add
+# docker-compose.build.yml too when building locally). Without this file, api uses
+# the external PostgreSQL you connect in the setup wizard.
+#
+# Create the password once, before the first start (random per install):
+#   mkdir -p secrets && openssl rand -base64 32 > secrets/pg_password
+#   chmod 700 secrets && chmod 644 secrets/pg_password
+# 644: Postgres and api read it as different uids; secrets/ (700) keeps others out.
+services:
+  api:
+    environment:
+      # The setup wizard offers "Built-in database" when this host is set and
+      # /run/secrets/pg_password exists. The api reads the password file itself.
+      W4H_BUILTIN_DB_HOST: db
+    secrets:
+      - pg_password
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: w4h
+      POSTGRES_DB: w4h
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_password
+    secrets:
+      - pg_password
+    volumes:
+      - w4h_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U w4h -d w4h"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+secrets:
+  pg_password:
+    file: ./secrets/pg_password
+
+volumes:
+  w4h_pgdata:

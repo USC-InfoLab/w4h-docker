@@ -17,7 +17,7 @@ See [ADR-015](https://github.com/USC-InfoLab/w4h-docs/blob/main/dev/ADR-015-dock
 - Docker and Docker Compose
 - Sibling repos for **local builds**: `w4h-api`, `w4h-app`, `w4h-docs`, `w4h-sample-fitbit-csv`, `w4h-sample-fitbit-csv-importer`, `w4h-fitbit-wear-compliance`, `w4h-compute-mets`
 - Local builds require `w4h-fitbit-wear-compliance` and `w4h-compute-mets` (both private) checked out next to `w4h-docker`, with read access to both repositories.
-- An external PostgreSQL instance you can reach from Docker (credentials with schema/table privileges)
+- An external PostgreSQL instance you can reach from Docker (credentials with schema/table privileges), or the built-in one below
 
 ## Quick start
 
@@ -30,6 +30,14 @@ docker compose up -d --wait
 ```
 
 `docker-compose.yml` alone never builds: `up` pulls an image only when none with that tag exists locally (run `docker compose pull` to fetch a newer one). With `docker-compose.build.yml` added, `up` builds all three images every time (`pull_policy: build`), tagged `dev` unless `W4H_VERSION` is set; unchanged layers come from the build cache, so a rebuild after a sibling change is the only slow one. To avoid typing both files, set `COMPOSE_FILE=docker-compose.yml:docker-compose.build.yml` in `.env`. See [Compose files and images](#compose-files-and-images).
+
+**Built-in database (ADR-031).** No PostgreSQL of your own: create the password once, then add `docker-compose.builtin.yml` (also to the build command above). The setup wizard then offers **Built-in database**.
+
+```bash
+mkdir -p secrets && openssl rand -base64 32 > secrets/pg_password
+chmod 700 secrets && chmod 644 secrets/pg_password
+docker compose -f docker-compose.yml -f docker-compose.builtin.yml up -d --wait
+```
 
 Open **http://127.0.0.1:5180** (default `APP_PORT`).
 
@@ -114,10 +122,11 @@ Researchers can also use **external** notebooks (local Jupyter, VS Code, HPC) wi
 | `docker-compose.yml` | Every install; no sibling checkouts needed | Runs `ghcr.io/${REGISTRY_OWNER:-usc-infolab}/w4h-{api,app,notebooks}:${W4H_VERSION:-latest}`; never builds. `up` pulls only a missing image; `docker compose pull` fetches a newer one. `restart: unless-stopped` |
 | `docker-compose.build.yml` | Overlay for local builds, needs the sibling checkouts | `-f docker-compose.yml -f docker-compose.build.yml`: builds the same names, tagged `${W4H_VERSION:-dev}`. `pull_policy: build`: `up` always builds (unless `--no-build`) and never pulls |
 | `docker-compose.ci.yml` | Overlay for `.github/workflows/publish.yml` only | `docker compose -f docker-compose.yml -f docker-compose.build.yml -f docker-compose.ci.yml build --push`: adds the registry build cache and the `<version>` + `latest` (or `next` for prereleases) tags |
+| `docker-compose.builtin.yml` | Overlay for the built-in database (ADR-031) | Adds `db` (`postgres:16`, volume `w4h_pgdata`, no published port) and hands `secrets/pg_password` to `api` and `db`; `api` reads the file itself |
 
 The GHCR packages are private while `w4h-docker` and the notebook contributions are private repositories: pulling needs `docker login ghcr.io` with read access.
 
-Releases: pushing a `v*` tag (or a manual dispatch from `main`) runs `publish.yml`. It builds `w4h-docker` at the tag, `w4h-api` from `master`, `w4h-app` from `main`, and the other siblings from their default branches, then records every commit in the `release-<version>.txt` workflow artifact.
+Releases: pushing a `v*` tag (or a manual dispatch from `main`) runs `publish.yml`. It builds `w4h-docker` at the tag, `w4h-api` and `w4h-app` from `feat/docker-local-db` (ADR-031; back to `master`/`main` once merged), and the other siblings from their default branches, then records every commit in the `release-<version>.txt` workflow artifact.
 
 The `notebooks` build checks that every preloaded notebook guards its own `pip install` cell (`notebooks/check-install-guards.py`; the image patches nothing). A contribution checkout without that guard fails the build; see Troubleshooting.
 
