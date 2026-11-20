@@ -1,1 +1,7 @@
 .env
+docker-compose.override.yml
+docker-compose.build.local.yml
+credentials.local.md
+release-*.txt
+__pycache__/
+*.py[cod]

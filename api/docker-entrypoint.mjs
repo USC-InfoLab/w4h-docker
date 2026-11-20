@@ -5,7 +5,13 @@ import { envFilePath } from './lib/env-path.js';
 
 const { Client } = pkg;
 
-dotenv.config({ path: envFilePath() });
+// dotenv never throws: an unreadable ./data/.env would otherwise boot as
+// "not configured" and send the admin back to the setup wizard.
+const loaded = dotenv.config({ path: envFilePath() });
+if (loaded.error && loaded.error.code !== 'ENOENT') {
+  console.error(`[entrypoint] FATAL: cannot read ${envFilePath()}: ${loaded.error.message}`);
+  process.exit(1);
+}
 
 function isDbConfigured() {
   return !!(

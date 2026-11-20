@@ -1,13 +1,11 @@
+# Runs the published images (ghcr.io/<owner>/w4h-*:<version>); never builds.
+# To build from the sibling checkouts, add docker-compose.build.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --wait
+# (or set COMPOSE_FILE=docker-compose.yml:docker-compose.build.yml in .env).
 services:
   api:
-    build:
-      context: ../w4h-api
-      dockerfile: ../w4h-docker/api/Dockerfile
-      additional_contexts:
-        docs: ../w4h-docs
-        deploy: ../w4h-docker/api
-      args:
-        GIT_COMMIT: ${GIT_COMMIT:-local}
+    image: ghcr.io/${REGISTRY_OWNER:-usc-infolab}/w4h-api:${W4H_VERSION:-latest}
+    restart: unless-stopped
     volumes:
       - ./data:/app/persist
     extra_hosts:
@@ -17,14 +15,19 @@ services:
       NODE_ENV: production
       PORT: 2026
       APP_URL: ${APP_URL:-http://127.0.0.1:5180}
-      API_PUBLIC_URL: ${API_PUBLIC_URL:-http://127.0.0.1:5180/api}
+      API_PUBLIC_URL: ${API_PUBLIC_URL:-${APP_URL:-http://127.0.0.1:5180}/api}
       BCRYPT_ROUNDS: ${BCRYPT_ROUNDS:-12}
       DOCS_REPO_PATH: /w4h-docs
-      SMTP_HOST: ${SMTP_HOST:-}
-      SMTP_PORT: ${SMTP_PORT:-587}
-      SMTP_USER: ${SMTP_USER:-}
-      SMTP_PASS: ${SMTP_PASS:-}
-      SMTP_FROM: ${SMTP_FROM:-}
+      # SMTP is passed only when set in .env. An empty value here would shadow the
+      # settings saved in Platform Admin -> Settings (./data/.env): dotenv never
+      # overrides a variable that already exists in the container.
+      SMTP_HOST:
+      SMTP_PORT:
+      SMTP_USER:
+      SMTP_PASS:
+      SMTP_FROM:
+      SMTP_SECURE:
+      SMTP_REPLY_TO:
       # Request access (ADR-028) and published reports (ADR-029)
       ACCESS_REQUEST_ALLOWED_DOMAINS: ${ACCESS_REQUEST_ALLOWED_DOMAINS:-usc.edu}
       REPORT_MAX_BYTES: ${REPORT_MAX_BYTES:-8388608}
@@ -40,30 +43,27 @@ services:
       start_period: 30s
 
   app:
-    build:
-      context: ../w4h-app
-      dockerfile: ../w4h-docker/app/Dockerfile
-      additional_contexts:
-        deploy: ../w4h-docker/app
-      args:
-        VITE_JUPYTER_URL: ${VITE_JUPYTER_URL:-http://127.0.0.1:8888}
+    image: ghcr.io/${REGISTRY_OWNER:-usc-infolab}/w4h-app:${W4H_VERSION:-latest}
+    restart: unless-stopped
     ports:
-      - "127.0.0.1:${APP_PORT:-5180}:80"
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-5180}:80"
     depends_on:
       api:
         condition: service_healthy
 
   notebooks:
-    build:
-      context: ./notebooks
-      additional_contexts:
-        importer: ../w4h-sample-fitbit-csv-importer
-        sample: ../w4h-sample-fitbit-csv
+    image: ghcr.io/${REGISTRY_OWNER:-usc-infolab}/w4h-notebooks:${W4H_VERSION:-latest}
+    restart: unless-stopped
     environment:
       W4H_API_BASE: http://api:2026
       W4H_API_KEY: ${W4H_API_KEY:-}
       W4H_SAMPLE_FITBIT_CSV_PATH: /home/jovyan/contrib/w4h-sample-fitbit-csv
       W4H_DATASET_ID: ${W4H_DATASET_ID:-sample-fitbit-csv}
+      W4H_PROJECT_ID: ${W4H_PROJECT_ID:-}
+      W4H_DAILY_WEAR_PCT: ${W4H_DAILY_WEAR_PCT:-60}
+      W4H_OVERALL_WEAR_PCT: ${W4H_OVERALL_WEAR_PCT:-60}
+      W4H_WEAR_WINDOWS: ${W4H_WEAR_WINDOWS:-08:00-20:00}
+      W4H_DEFAULT_WEIGHT_KG: ${W4H_DEFAULT_WEIGHT_KG:-70}
     ports:
       - "127.0.0.1:8888:8888"
     depends_on:
