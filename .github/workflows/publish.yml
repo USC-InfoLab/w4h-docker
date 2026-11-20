@@ -118,6 +118,12 @@ jobs:
           repository: USC-InfoLab/w4h-compute-mets
           path: w4h-compute-mets
           token: ${{ secrets.WORKSPACE_REPO_TOKEN }}
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          repository: USC-InfoLab/w4h-embraceplus-csv-file-importer
+          path: w4h-embraceplus-csv-file-importer
+          token: ${{ secrets.WORKSPACE_REPO_TOKEN }}
 
       - uses: docker/setup-buildx-action@v3
 
@@ -149,7 +155,8 @@ jobs:
           report="## w4h $VERSION"
           for r in w4h-docker w4h-api w4h-app w4h-docs \
                    w4h-sample-fitbit-csv w4h-sample-fitbit-csv-importer \
-                   w4h-fitbit-wear-compliance w4h-compute-mets; do
+                   w4h-fitbit-wear-compliance w4h-compute-mets \
+                   w4h-embraceplus-csv-file-importer; do
             sha=$(git -C "$r" rev-parse HEAD)
             report+=$'\n'"$(printf '* %-32s %s' "$r" "$sha")"
           done

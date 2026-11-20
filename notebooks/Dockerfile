@@ -1,5 +1,5 @@
 # Built with: docker compose -f docker-compose.yml -f docker-compose.build.yml build notebooks
-# Contexts: this dir + importer + sample + wearcompliance + mets (ADR-018 contributions).
+# Contexts: this dir + importer + sample + wearcompliance + mets + embraceplus (ADR-018 contributions).
 FROM quay.io/jupyter/minimal-notebook:latest
 
 USER root
@@ -16,12 +16,17 @@ COPY --from=wearcompliance notebook /tmp/wearcompliance/notebook
 COPY --from=mets pyproject.toml README.md /tmp/mets/
 COPY --from=mets w4h_compute_mets /tmp/mets/w4h_compute_mets
 COPY --from=mets notebook /tmp/mets/notebook
+COPY --from=embraceplus pyproject.toml README.md /tmp/embraceplus/
+COPY --from=embraceplus w4h_embraceplus_csv_file_importer /tmp/embraceplus/w4h_embraceplus_csv_file_importer
+COPY --from=embraceplus notebook /tmp/embraceplus/notebook
 
-RUN pip install --no-cache-dir /tmp/importer /tmp/wearcompliance /tmp/mets \
+# EmbracePlus: [notebook] adds ipywidgets for its pick-files / import widgets.
+RUN pip install --no-cache-dir /tmp/importer /tmp/wearcompliance /tmp/mets "/tmp/embraceplus[notebook]" \
   && mkdir -p /home/jovyan/work \
   && cp /tmp/importer/notebook/import_fitbit_csv.ipynb /home/jovyan/work/import_fitbit_csv.ipynb \
   && cp /tmp/wearcompliance/notebook/wear_compliance.ipynb /home/jovyan/work/wear_compliance.ipynb \
-  && cp /tmp/mets/notebook/compute_mets.ipynb /home/jovyan/work/compute_mets.ipynb
+  && cp /tmp/mets/notebook/compute_mets.ipynb /home/jovyan/work/compute_mets.ipynb \
+  && cp /tmp/embraceplus/notebook/import_embraceplus_csv_file.ipynb /home/jovyan/work/import_embraceplus_csv_file.ipynb
 
 # The image does not patch the notebooks: any install cell must skip
 # `pip install -e` when the package is already installed (for wear compliance:
@@ -32,7 +37,7 @@ RUN python3 /tmp/check-install-guards.py /home/jovyan/work/*.ipynb \
   && rm /tmp/check-install-guards.py
 
 RUN chown -R ${NB_UID}:${NB_GID} /home/jovyan/work /home/jovyan/contrib \
-  && rm -rf /tmp/importer /tmp/wearcompliance /tmp/mets
+  && rm -rf /tmp/importer /tmp/wearcompliance /tmp/mets /tmp/embraceplus
 
 USER ${NB_UID}
 

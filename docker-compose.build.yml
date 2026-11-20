@@ -37,3 +37,4 @@ services:
         sample: ../w4h-sample-fitbit-csv
         wearcompliance: ../w4h-fitbit-wear-compliance
         mets: ../w4h-compute-mets
+        embraceplus: ../w4h-embraceplus-csv-file-importer
