@@ -9,7 +9,8 @@ name: publish-images
 # The version must be SemVer (1.2.3 or 1.2.3-rc.1); anything else fails the run.
 # A prerelease moves :next, never :latest.
 # w4h-docker is built at the tagged commit. The sibling repos are NOT tagged:
-# w4h-api is built from master, w4h-app from main, the rest from their default
+# w4h-api and w4h-app are built from feat/docker-local-db (ADR-031 built-in
+# install; switch back to master/main once it merges), the rest from their default
 # branch (w4h-fitbit-wear-compliance's default is feature/wp2-cli).
 # release-<version>.txt (workflow artifact) records the exact commits.
 # Dispatch manually from main only: nothing else stops another branch moving :latest.
@@ -76,14 +77,14 @@ jobs:
           persist-credentials: false
           repository: USC-InfoLab/w4h-api
           path: w4h-api
-          ref: master
+          ref: feat/docker-local-db
           token: ${{ secrets.WORKSPACE_REPO_TOKEN }}
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
           repository: USC-InfoLab/w4h-app
           path: w4h-app
-          ref: main
+          ref: feat/docker-local-db
           token: ${{ secrets.WORKSPACE_REPO_TOKEN }}
       - uses: actions/checkout@v4
         with:
