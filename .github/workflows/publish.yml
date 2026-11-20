@@ -76,14 +76,14 @@ jobs:
           persist-credentials: false
           repository: USC-InfoLab/w4h-api
           path: w4h-api
-          ref: feat/docker-local-db
+          ref: master
           token: ${{ secrets.WORKSPACE_REPO_TOKEN }}
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
           repository: USC-InfoLab/w4h-app
           path: w4h-app
-          ref: feat/docker-local-db
+          ref: main
           token: ${{ secrets.WORKSPACE_REPO_TOKEN }}
       - uses: actions/checkout@v4
         with:
