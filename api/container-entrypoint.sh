@@ -1,19 +1,39 @@
 #!/bin/sh
 # Runs as root, then drops privileges for the Node process.
 # Node runs as whoever owns /app/persist (the host's ./data), so ./data/.env stays
-# readable and editable by that host user and by host-side launchers. When ./data
-# belongs to root (Docker created it), Node never runs as root: /app/persist is
-# chowned to the image's w4h user instead, so the wizard can write ./data/.env
-# without EACCES. With no bind mount, the image's own /app/persist (w4h) is used.
+# readable and editable by that host user and by host-side launchers.
+# Node never runs as uid 0 or gid 0: a root-owned ./data (Docker created it because
+# it was missing, or rootless Docker maps your user to root) is handed to the
+# image's w4h user instead. With no bind mount, the image's own /app/persist (w4h) is used.
 set -e
 
 owner=$(stat -c %u:%g /app/persist)
 case "$owner" in
   0:*)
-    chown -R w4h:w4h /app/persist
+    echo "[entrypoint] /app/persist (host ./data) is owned by root; using the image's w4h user." \
+         "Under rootless Docker the host user loses direct access to ./data." >&2
     owner=w4h:w4h
     ;;
+  65534:*)
+    echo "[entrypoint] FATAL: /app/persist owner is not mapped into the container (userns-remap?)." >&2
+    exit 1
+    ;;
+  *:0)
+    owner="${owner%%:*}:$(id -g w4h)"
+    ;;
 esac
-# The owner uid may not exist in /etc/passwd; HOME=/app is not writable for it.
-export HOME=/tmp
-exec gosu "$owner" node /app/docker-entrypoint.mjs
+
+# Re-own anything inside not owned by $owner (files written with sudo, installs
+# first started by an image that always chowned ./data to w4h). -h: never follow symlinks.
+find /app/persist -xdev \( ! -user "${owner%%:*}" -o ! -group "${owner##*:}" \) \
+  -exec chown -h "$owner" {} +
+
+# Fail now, not at the first settings save, if Node cannot write ./data
+# (mode bits, :ro mount, network filesystem).
+if ! gosu "$owner" sh -c ': > /app/persist/.w4h-write-test && rm /app/persist/.w4h-write-test'; then
+  echo "[entrypoint] FATAL: user $owner cannot write /app/persist (host ./data). Check its owner, mode and mount." >&2
+  exit 1
+fi
+
+# gosu sets HOME from /etc/passwd, which has no entry (or no writable home) for most host uids.
+exec gosu "$owner" env HOME=/tmp node /app/docker-entrypoint.mjs

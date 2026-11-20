@@ -1,8 +1,11 @@
 # Build overlay: builds the three images from the sibling checkouts.
 #   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --wait
 # pull_policy: build makes `up` rebuild (from cache) instead of pulling the tag in `image:`.
+# Local builds default to the tag `dev`, so they never pose as a published `latest`;
+# set W4H_VERSION to build a release tag (docker-compose.ci.yml adds the CI tags).
 services:
   api:
+    image: ghcr.io/${REGISTRY_OWNER:-usc-infolab}/w4h-api:${W4H_VERSION:-dev}
     pull_policy: build
     build:
       context: ../w4h-api
@@ -14,6 +17,7 @@ services:
         GIT_COMMIT: ${GIT_COMMIT:-local}
 
   app:
+    image: ghcr.io/${REGISTRY_OWNER:-usc-infolab}/w4h-app:${W4H_VERSION:-dev}
     pull_policy: build
     build:
       context: ../w4h-app
@@ -24,6 +28,7 @@ services:
         VITE_JUPYTER_URL: ${VITE_JUPYTER_URL:-http://127.0.0.1:8888}
 
   notebooks:
+    image: ghcr.io/${REGISTRY_OWNER:-usc-infolab}/w4h-notebooks:${W4H_VERSION:-dev}
     pull_policy: build
     build:
       context: ./notebooks

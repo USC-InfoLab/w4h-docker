@@ -37,7 +37,7 @@ Open these together via `w4h-repos.code-workspace` when changing cross-cutting b
 
 | Service | Build context | Notes |
 |---|---|---|
-| `api` | `../w4h-api` + `../w4h-docs` | Entrypoint: `api/container-entrypoint.sh` (drops to the uid that owns `./data`; chowns to `w4h` only when `./data` is root-owned) → `api/docker-entrypoint.mjs`. Persist: `./data` → `/app/persist` |
+| `api` | `../w4h-api` + `../w4h-docs` | Entrypoint: `api/container-entrypoint.sh` (drops to the uid that owns `./data`, or `w4h` when `./data` is root-owned; re-owns files inside; write probe) → `api/docker-entrypoint.mjs`. Persist: `./data` → `/app/persist` |
 | `app` | `../w4h-app` | `VITE_API_URL=/api/`, optional `VITE_JUPYTER_URL` for Managed JupyterLab link |
 | `notebooks` | `./notebooks` + importer, sample, wear-compliance and METs repos | Preloads `import_fitbit_csv.ipynb`, `wear_compliance.ipynb`, `compute_mets.ipynb`; reads `W4H_API_KEY` from env |
 
@@ -45,8 +45,8 @@ Default published ports: app `127.0.0.1:5180` (`APP_BIND`, `APP_PORT`) and noteb
 
 | Compose file | Role |
 |---|---|
-| `docker-compose.yml` | Every install: `image:` only (`ghcr.io/${REGISTRY_OWNER:-usc-infolab}/w4h-*:${W4H_VERSION:-latest}`), no `build:`; `up` pulls |
-| `docker-compose.build.yml` | Overlay for local builds: `build:` + `pull_policy: build` per service; `up` builds, never pulls |
+| `docker-compose.yml` | Every install: `image:` only (`ghcr.io/${REGISTRY_OWNER:-usc-infolab}/w4h-*:${W4H_VERSION:-latest}`), no `build:`; `up` pulls only missing images (`docker compose pull` to refresh) |
+| `docker-compose.build.yml` | Overlay for local builds: `build:` + `pull_policy: build` per service, tag `${W4H_VERSION:-dev}`; `up` builds, never pulls |
 | `docker-compose.ci.yml` | Overlay on top of the build overlay for `.github/workflows/publish.yml` (`build --push`): registry cache + release tags |
 
 ## Change discipline

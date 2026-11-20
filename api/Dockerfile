@@ -1,20 +1,17 @@
-# Built with: docker compose build api  (context: ../w4h-api, additional contexts docs + deploy)
+# Built with: docker compose -f docker-compose.yml -f docker-compose.build.yml build api  (context: ../w4h-api, additional contexts docs + deploy)
 FROM node:22
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV TZ=Etc/UTC
-# Fixed, user-independent cache dir: install runs as root, the app runs as the
-# unprivileged w4h user below, and Playwright's default cache path is under
-# whichever user's home is active, so it must not be tied to either one.
+# Fixed, user-independent cache dir: install runs as root, and the app runs as
+# whichever uid owns ./data (or w4h), so it must not live under any user's home;
+# the o+rX below makes it readable to an arbitrary uid.
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 
 WORKDIR /app
 
-# gosu drops from root to the unprivileged w4h user after the entrypoint fixes
-# bind-mount ownership on /app/persist (see container-entrypoint.sh) — the
-# ./data host directory belongs to whoever cloned the repo (or to root if Docker
-# created it), which almost never matches the uid of the w4h system user inside the image,
-# so a bind mount there needs a runtime chown, not just a build-time one.
+# gosu lets container-entrypoint.sh drop from root to the uid:gid that owns
+# /app/persist (the host's ./data), or to w4h when ./data is root-owned.
 # Installed before any COPY so source or lockfile changes never re-run it.
 RUN apt-get update && apt-get install -y --no-install-recommends gosu \
   && rm -rf /var/lib/apt/lists/*
@@ -36,7 +33,7 @@ COPY --from=deploy docker-entrypoint.mjs ./docker-entrypoint.mjs
 COPY --from=deploy container-entrypoint.sh /container-entrypoint.sh
 
 # Docs markdown baked in at build time from the sibling w4h-docs checkout,
-# found via DOCS_REPO_PATH, which both compose files set to /w4h-docs.
+# found via DOCS_REPO_PATH, which docker-compose.yml sets to /w4h-docs.
 COPY --from=docs . /w4h-docs
 
 RUN groupadd --system w4h && useradd --system --gid w4h --home /app w4h \
