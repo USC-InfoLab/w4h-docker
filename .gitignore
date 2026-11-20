@@ -1,10 +1,6 @@
 .env
 docker-compose.override.yml
 docker-compose.build.local.yml
-secrets/
-backups/
-import/
-dist/
 credentials.local.md
 release-*.txt
 __pycache__/

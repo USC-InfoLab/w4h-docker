@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs as root, then drops privileges for the Node process.
 # Node runs as whoever owns /app/persist (the host's ./data), so ./data/.env stays
-# readable and editable by that host user and by host-side launchers.
+# readable and editable by that host user.
 # Node never runs as uid 0 or gid 0: a root-owned ./data (Docker created it because
 # it was missing, or rootless Docker maps your user to root) is handed to the
 # image's w4h user instead. With no bind mount, the image's own /app/persist (w4h) is used.
