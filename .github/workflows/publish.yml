@@ -1,10 +1,10 @@
 name: publish-images
 
 # Cut a release by pushing a SemVer tag on main (any v* tag triggers it, on any
-# commit, and moves :latest; nothing checks that the commit is on main):
+# commit, and moves :latest (:next for a prerelease); nothing checks that the commit is on main):
 #   git tag -a v1.2.3 -m "v1.2.3" && git push origin v1.2.3
 # Images are pushed to ghcr.io/${REGISTRY_OWNER}/{w4h-api,w4h-app,w4h-notebooks}
-# tagged  1.2.3  and  latest  (plus a rolling :buildcache layer-cache image).
+# tagged  1.2.3  and  latest  (next for a prerelease; plus a rolling :buildcache layer-cache image).
 #
 # The version must be SemVer (1.2.3 or 1.2.3-rc.1); anything else fails the run.
 # A prerelease moves :next, never :latest.

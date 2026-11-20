@@ -1,4 +1,4 @@
-# Built with: docker compose build notebooks
+# Built with: docker compose -f docker-compose.yml -f docker-compose.build.yml build notebooks
 # Contexts: this dir + importer + sample + wearcompliance + mets (ADR-018 contributions).
 FROM quay.io/jupyter/minimal-notebook:latest
 

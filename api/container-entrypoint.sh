@@ -25,13 +25,17 @@ esac
 
 # Re-own anything inside not owned by $owner (files written with sudo, installs
 # first started by an image that always chowned ./data to w4h). -h: never follow symlinks.
+# Best effort: chown fails on NFS root_squash, rootless Docker or a :ro mount; the
+# write check below decides whether Node can still run.
 find /app/persist -xdev \( ! -user "${owner%%:*}" -o ! -group "${owner##*:}" \) \
-  -exec chown -h "$owner" {} +
+  -exec chown -h "$owner" {} + \
+  || echo "[entrypoint] WARNING: could not re-own some files in /app/persist (host ./data)." >&2
 
-# Fail now, not at the first settings save, if Node cannot write ./data
+# Fail now, not at the first settings save, if Node cannot write ./data or ./data/.env
 # (mode bits, :ro mount, network filesystem).
-if ! gosu "$owner" sh -c ': > /app/persist/.w4h-write-test && rm /app/persist/.w4h-write-test'; then
-  echo "[entrypoint] FATAL: user $owner cannot write /app/persist (host ./data). Check its owner, mode and mount." >&2
+if ! gosu "$owner" sh -c ': > /app/persist/.w4h-write-test && rm /app/persist/.w4h-write-test \
+    && { [ ! -e /app/persist/.env ] || [ -w /app/persist/.env ]; }'; then
+  echo "[entrypoint] FATAL: user $owner cannot write /app/persist (host ./data) or its .env. Check owner, mode and mount." >&2
   exit 1
 fi
 

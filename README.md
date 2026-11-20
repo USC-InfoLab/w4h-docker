@@ -59,7 +59,7 @@ Copy `.env.example` → `.env` only if you need overrides:
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `REGISTRY_OWNER`, `W4H_VERSION` | `usc-infolab`, `latest` | Name the images `ghcr.io/<owner>/w4h-*:<version>`: the tag `docker-compose.yml` pulls, or the tag a local build gets with `docker-compose.build.yml` |
+| `REGISTRY_OWNER`, `W4H_VERSION` | `usc-infolab`, `latest` (`dev` with `docker-compose.build.yml`) | Name the images `ghcr.io/<owner>/w4h-*:<version>`: the tag `docker-compose.yml` pulls, or the tag a local build gets with `docker-compose.build.yml` |
 | `COMPOSE_FILE` | unset | `docker-compose.yml:docker-compose.build.yml` makes plain `docker compose` commands build from the sibling checkouts |
 | `BCRYPT_ROUNDS` | `12` | bcrypt cost for password hashes |
 | `APP_PORT` | `5180` | Host port of the app |
