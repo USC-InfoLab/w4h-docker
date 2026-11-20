@@ -1,6 +1,6 @@
 # W4H Docker
 
-Docker Compose packaging for the **standalone (non-Spark)** W4H Toolkit: `app`, `api`, and a convenience Jupyter service that preloads the **w4h-sample-fitbit-csv-importer**, **w4h-fitbit-wear-compliance**, and **w4h-compute-mets** contributions. **PostgreSQL is external** — you connect it through the **web UI** after the containers are running (same flow as bare-metal install).
+Docker Compose packaging for the **standalone (non-Spark)** W4H Toolkit: `app`, `api`, and a convenience Jupyter service that preloads the **w4h-sample-fitbit-csv-importer**, **w4h-fitbit-wear-compliance**, **w4h-compute-mets** and **w4h-embraceplus-csv-file-importer** contributions. **PostgreSQL is external** — you connect it through the **web UI** after the containers are running (same flow as bare-metal install).
 
 See [ADR-015](https://github.com/USC-InfoLab/w4h-docs/blob/main/dev/ADR-015-docker-deployment-packaging.md) and `w4h-docs/guide/docker-deployment.md`.
 
@@ -10,13 +10,13 @@ See [ADR-015](https://github.com/USC-InfoLab/w4h-docs/blob/main/dev/ADR-015-dock
 |---|---|---|
 | `app` | Vue UI (nginx) — proxies `/api/` and `/docs-media/` | `http://127.0.0.1:5180` (default) |
 | `api` | Express API, auth, docs import, audit log | Internal only |
-| `notebooks` | Convenience Jupyter + three preloaded contributions: Fitbit CSV importer, wear compliance, METs (ADR-018) | `127.0.0.1:8888` |
+| `notebooks` | Convenience Jupyter + four preloaded contributions: Fitbit CSV importer, wear compliance, METs, EmbracePlus CSV importer (ADR-018) | `127.0.0.1:8888` (`NOTEBOOKS_PORT`) |
 
 ## Prerequisites
 
 - Docker and Docker Compose
-- Sibling repos for **local builds**: `w4h-api`, `w4h-app`, `w4h-docs`, `w4h-sample-fitbit-csv`, `w4h-sample-fitbit-csv-importer`, `w4h-fitbit-wear-compliance`, `w4h-compute-mets`
-- Local builds require `w4h-fitbit-wear-compliance` and `w4h-compute-mets` (both private) checked out next to `w4h-docker`, with read access to both repositories.
+- Sibling repos for **local builds**: `w4h-api`, `w4h-app`, `w4h-docs`, `w4h-sample-fitbit-csv`, `w4h-sample-fitbit-csv-importer`, `w4h-fitbit-wear-compliance`, `w4h-compute-mets`, `w4h-embraceplus-csv-file-importer`
+- Local builds require `w4h-fitbit-wear-compliance`, `w4h-compute-mets` and `w4h-embraceplus-csv-file-importer` (private) checked out next to `w4h-docker`, with read access to all three repositories.
 - An external PostgreSQL instance you can reach from Docker (credentials with schema/table privileges), or the built-in one below
 
 ## Quick start
@@ -38,6 +38,8 @@ mkdir -p secrets && openssl rand -base64 32 > secrets/pg_password
 chmod 700 secrets && chmod 644 secrets/pg_password
 docker compose -f docker-compose.yml -f docker-compose.builtin.yml up -d --wait
 ```
+
+**Tester kit.** `scripts/build-kit.sh <version>` builds the three images from the sibling checkouts and writes to `dist/`: `images-<version>.tar` (the images plus `postgres:16`), `w4h-<version>.zip` (compose files, launchers, `README-FIRST.md`; no secrets) and `release-<version>.txt` (the commit of every repo). Testers unzip, put the tar in the folder and double-click **Install W4H** (`scripts/w4h.sh install|start|update|backup` on Linux, `scripts/w4h.ps1` behind the `.bat` files on Windows). The launcher creates `secrets/pg_password` and `data/.env` (`TOKEN_SECRET`) once, uses the built-in overlay unless `data/.env` says `W4H_DB_MODE=external`, and `update` writes `backups/w4h-<ts>.dump` before it loads the newest tar and recreates `api`, `app` and `notebooks` (never `db`).
 
 Open **http://127.0.0.1:5180** (default `APP_PORT`).
 
@@ -72,6 +74,7 @@ Copy `.env.example` → `.env` only if you need overrides:
 | `BCRYPT_ROUNDS` | `12` | bcrypt cost for password hashes |
 | `APP_PORT` | `5180` | Host port of the app |
 | `APP_BIND` | `127.0.0.1` | Interface the app port binds. `127.0.0.1` = this computer only; `0.0.0.0` on a server (then set `APP_URL` to its public address) |
+| `NOTEBOOKS_PORT` | `8888` | Host port of Jupyter (`notebooks`); change it for a second install on one machine |
 | `APP_URL` | `http://127.0.0.1:5180` | Public app URL (invites, docs placeholders) |
 | `API_PUBLIC_URL` | `{APP_URL}/api` | Public API URL for docs |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_SECURE`, `SMTP_REPLY_TO` | empty (`SMTP_PORT` 587) | Optional outbound mail. Also required for **Request access** (ADR-028). Passed to `api` only when set here; a value set here (or exported in the shell) overrides Platform Admin → Settings: a Settings save works until the next `api` restart, then this value applies again. Leave unused lines out; a blank `SMTP_HOST=` counts as set |
@@ -90,13 +93,14 @@ Copy `.env.example` → `.env` only if you need overrides:
 
 ## Preloaded notebooks
 
-The `notebooks` service starts with `docker compose up -d` (ADR-015). It preloads three notebooks in `/home/jovyan/work` from the Contributions catalog, plus the paired **w4h-sample-fitbit-csv** package. It is not a project notebook registry ([ADR-018](https://github.com/USC-InfoLab/w4h-docs/blob/main/dev/ADR-018-contributions-catalog.md)).
+The `notebooks` service starts with `docker compose up -d` (ADR-015). It preloads four notebooks in `/home/jovyan/work` from the Contributions catalog, plus the paired **w4h-sample-fitbit-csv** package. It is not a project notebook registry ([ADR-018](https://github.com/USC-InfoLab/w4h-docs/blob/main/dev/ADR-018-contributions-catalog.md)).
 
 | Notebook | Contribution |
 |---|---|
 | [`import_fitbit_csv.ipynb`](https://github.com/USC-InfoLab/w4h-sample-fitbit-csv-importer) | `w4h-sample-fitbit-csv-importer` |
 | `wear_compliance.ipynb` | `w4h-fitbit-wear-compliance` |
 | `compute_mets.ipynb` | `w4h-compute-mets` |
+| `import_embraceplus_csv_file.ipynb` | `w4h-embraceplus-csv-file-importer` (pick the Empatica `*.csv` files in the browser; no host folder is mounted) |
 
 ```bash
 # After login: Profile → API keys → generate key, add to .env:
@@ -160,8 +164,8 @@ Docker does not read `w4h-api/.env`. Copy the `DB_*` (and `TOKEN_SECRET` if pres
 
 **Build fails — missing Dockerfile**
 
-- Layout must be `W4H/w4h-docker`, `W4H/w4h-api`, `W4H/w4h-app`, `W4H/w4h-docs`, plus the four sibling repos for the `notebooks` image: `w4h-sample-fitbit-csv`, `w4h-sample-fitbit-csv-importer`, `w4h-fitbit-wear-compliance`, and `w4h-compute-mets`.
-- `w4h-fitbit-wear-compliance` and `w4h-compute-mets` are private — clone them with an account that can read both, or the `notebooks` build fails.
+- Layout must be `W4H/w4h-docker`, `W4H/w4h-api`, `W4H/w4h-app`, `W4H/w4h-docs`, plus the five sibling repos for the `notebooks` image: `w4h-sample-fitbit-csv`, `w4h-sample-fitbit-csv-importer`, `w4h-fitbit-wear-compliance`, `w4h-compute-mets` and `w4h-embraceplus-csv-file-importer`.
+- `w4h-fitbit-wear-compliance`, `w4h-compute-mets` and `w4h-embraceplus-csv-file-importer` are private — clone them with an account that can read them, or the `notebooks` build fails.
 
 **`notebooks` build fails: `Unguarded pip-install cell in: …wear_compliance.ipynb`**
 

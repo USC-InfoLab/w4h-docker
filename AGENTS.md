@@ -14,6 +14,7 @@ Agent instructions for the Wearables for Health (W4H) multi-repo workspace.
 | **w4h-sample-fitbit-csv-importer** | Fitbit CSV importer contribution (preloaded in `notebooks`) |
 | **w4h-fitbit-wear-compliance** | Wear-compliance contribution (private; preloaded in `notebooks`) |
 | **w4h-compute-mets** | METs contribution (private; preloaded in `notebooks`) |
+| **w4h-embraceplus-csv-file-importer** | EmbracePlus Cloud CSV importer (private; preloaded in `notebooks`) |
 | **w4h-load-json** | JSON ingest contribution (catalog only; not preloaded here) |
 
 Open these together via `w4h-repos.code-workspace` when changing cross-cutting behavior.
@@ -22,7 +23,7 @@ Open these together via `w4h-repos.code-workspace` when changing cross-cutting b
 
 - Packaging decisions: `w4h-docs/dev/ADR-015-docker-deployment-packaging.md`
 - Setup guide: `w4h-docs/guide/docker-deployment.md`
-- Contributions catalog: `w4h.contributions` (ADR-018) — the `notebooks` service preloads **w4h-sample-fitbit-csv-importer**, **w4h-fitbit-wear-compliance** and **w4h-compute-mets**, not legacy `w4h-notebooks` or hand-rolled samples.
+- Contributions catalog: `w4h.contributions` (ADR-018) — the `notebooks` service preloads **w4h-sample-fitbit-csv-importer**, **w4h-fitbit-wear-compliance**, **w4h-compute-mets** and **w4h-embraceplus-csv-file-importer**, not legacy `w4h-notebooks` or hand-rolled samples.
 
 ## Product model (locked)
 
@@ -39,7 +40,7 @@ Open these together via `w4h-repos.code-workspace` when changing cross-cutting b
 |---|---|---|
 | `api` | `../w4h-api` + `../w4h-docs` | Entrypoint: `api/container-entrypoint.sh` (drops to the uid that owns `./data`, or `w4h` when `./data` is root-owned; re-owns files inside; write probe) → `api/docker-entrypoint.mjs`. Persist: `./data` → `/app/persist` |
 | `app` | `../w4h-app` | `VITE_API_URL=/api/`, optional `VITE_JUPYTER_URL` for Managed JupyterLab link |
-| `notebooks` | `./notebooks` + importer, sample, wear-compliance and METs repos | Preloads `import_fitbit_csv.ipynb`, `wear_compliance.ipynb`, `compute_mets.ipynb`; reads `W4H_API_KEY` from env |
+| `notebooks` | `./notebooks` + importer, sample, wear-compliance, METs and EmbracePlus repos | Preloads `import_fitbit_csv.ipynb`, `wear_compliance.ipynb`, `compute_mets.ipynb`, `import_embraceplus_csv_file.ipynb`; reads `W4H_API_KEY` from env |
 
 Default published ports: app `127.0.0.1:5180` (`APP_BIND`, `APP_PORT`) and notebooks `127.0.0.1:8888`.
 
@@ -48,6 +49,7 @@ Default published ports: app `127.0.0.1:5180` (`APP_BIND`, `APP_PORT`) and noteb
 | `docker-compose.yml` | Every install: `image:` only (`ghcr.io/${REGISTRY_OWNER:-usc-infolab}/w4h-*:${W4H_VERSION:-latest}`), no `build:`; `up` pulls only missing images (`docker compose pull` to refresh) |
 | `docker-compose.build.yml` | Overlay for local builds: `build:` + `pull_policy: build` per service, tag `${W4H_VERSION:-dev}`; `up` builds, never pulls |
 | `docker-compose.builtin.yml` | Overlay for the built-in database (ADR-031): `db` service, `secrets/pg_password` for `api` and `db`. Opt-in, so installs without the secret file still start |
+| `scripts/build-kit.sh`, `scripts/w4h.sh`, `scripts/w4h.ps1`, `kit/` | Tester kit (ADR-031): build-kit writes `dist/images-<ver>.tar`, `dist/w4h-<ver>.zip`, `dist/release-<ver>.txt`; the launchers install/start/update/backup an unzipped kit; `kit/` holds the double-click wrappers and `README-FIRST.md` copied into the zip |
 | `docker-compose.ci.yml` | Overlay on top of the build overlay for `.github/workflows/publish.yml` (`build --push`): registry cache + release tags |
 
 ## Change discipline
