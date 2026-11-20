@@ -135,7 +135,7 @@ jobs:
           W4H_LATEST_TAG=latest
           case "$W4H_VERSION" in *-*) W4H_LATEST_TAG=next ;; esac
           export GIT_COMMIT W4H_LATEST_TAG
-          docker compose -f docker-compose.yml -f docker-compose.ci.yml build --push
+          docker compose -f docker-compose.yml -f docker-compose.build.yml -f docker-compose.ci.yml build --push
 
       - name: Record source commits
         working-directory: ${{ github.workspace }}

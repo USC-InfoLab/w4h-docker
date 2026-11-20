@@ -1,6 +1,6 @@
-# CI-only build overlay. Adds registry layer cache + release tags.
+# CI-only overlay on top of docker-compose.build.yml. Adds registry layer cache + release tags.
 # Used by .github/workflows/publish.yml:
-#   docker compose -f docker-compose.yml -f docker-compose.ci.yml build --push
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml -f docker-compose.ci.yml build --push
 # Requires env: REGISTRY_OWNER, W4H_VERSION, GIT_COMMIT (the w4h-api commit; GET / on the API reports it)
 # Optional: W4H_LATEST_TAG (default latest). publish.yml sets it to next for prerelease versions.
 services:

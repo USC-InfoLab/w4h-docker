@@ -1,0 +1,34 @@
+# Build overlay: builds the three images from the sibling checkouts.
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --wait
+# pull_policy: build makes `up` rebuild (from cache) instead of pulling the tag in `image:`.
+services:
+  api:
+    pull_policy: build
+    build:
+      context: ../w4h-api
+      dockerfile: ../w4h-docker/api/Dockerfile
+      additional_contexts:
+        docs: ../w4h-docs
+        deploy: ../w4h-docker/api
+      args:
+        GIT_COMMIT: ${GIT_COMMIT:-local}
+
+  app:
+    pull_policy: build
+    build:
+      context: ../w4h-app
+      dockerfile: ../w4h-docker/app/Dockerfile
+      additional_contexts:
+        deploy: ../w4h-docker/app
+      args:
+        VITE_JUPYTER_URL: ${VITE_JUPYTER_URL:-http://127.0.0.1:8888}
+
+  notebooks:
+    pull_policy: build
+    build:
+      context: ./notebooks
+      additional_contexts:
+        importer: ../w4h-sample-fitbit-csv-importer
+        sample: ../w4h-sample-fitbit-csv
+        wearcompliance: ../w4h-fitbit-wear-compliance
+        mets: ../w4h-compute-mets

@@ -37,27 +37,27 @@ Open these together via `w4h-repos.code-workspace` when changing cross-cutting b
 
 | Service | Build context | Notes |
 |---|---|---|
-| `api` | `../w4h-api` + `../w4h-docs` | Entrypoint: `api/container-entrypoint.sh` (chowns `./data`, drops to `w4h`) → `api/docker-entrypoint.mjs`. Persist: `./data` → `/app/persist` |
+| `api` | `../w4h-api` + `../w4h-docs` | Entrypoint: `api/container-entrypoint.sh` (drops to the uid that owns `./data`; chowns to `w4h` only when `./data` is root-owned) → `api/docker-entrypoint.mjs`. Persist: `./data` → `/app/persist` |
 | `app` | `../w4h-app` | `VITE_API_URL=/api/`, optional `VITE_JUPYTER_URL` for Managed JupyterLab link |
 | `notebooks` | `./notebooks` + importer, sample, wear-compliance and METs repos | Preloads `import_fitbit_csv.ipynb`, `wear_compliance.ipynb`, `compute_mets.ipynb`; reads `W4H_API_KEY` from env |
 
-Default published ports: app `127.0.0.1:5180` and notebooks `127.0.0.1:8888` (`docker-compose.prod.yml` publishes the app on all interfaces).
+Default published ports: app `127.0.0.1:5180` (`APP_BIND`, `APP_PORT`) and notebooks `127.0.0.1:8888`.
 
 | Compose file | Role |
 |---|---|
-| `docker-compose.yml` | Local build from sibling checkouts. Every service has `image:` + `build:` + `pull_policy: build`: `up` builds, never pulls |
-| `docker-compose.prod.yml` | Production: pulls `ghcr.io/$REGISTRY_OWNER/w4h-*:$W4H_VERSION`, no `build:`. Used on its own, never merged with the dev file |
-| `docker-compose.ci.yml` | Overlay merged with `docker-compose.yml` by `.github/workflows/publish.yml` (`build --push`): registry cache + release tags |
+| `docker-compose.yml` | Every install: `image:` only (`ghcr.io/${REGISTRY_OWNER:-usc-infolab}/w4h-*:${W4H_VERSION:-latest}`), no `build:`; `up` pulls |
+| `docker-compose.build.yml` | Overlay for local builds: `build:` + `pull_policy: build` per service; `up` builds, never pulls |
+| `docker-compose.ci.yml` | Overlay on top of the build overlay for `.github/workflows/publish.yml` (`build --push`): registry cache + release tags |
 
 ## Change discipline
 
 - Keep Dockerfiles and compose scoped to packaging — do not duplicate API or app business logic here.
 - When the Contributions catalog changes which tool is the Docker demo, update `notebooks/Dockerfile`, README, and `w4h-docs/guide/docker-deployment.md` together.
 - Do not commit `./data/.env` (database credentials after UI setup).
-- New services in `docker-compose.yml` get `pull_policy: build` alongside `image:` + `build:`; the prod file gets the same `image:` with no `build:`.
-- An env var passed to `api` or `notebooks` goes in `docker-compose.yml`, `docker-compose.prod.yml`, `.env.example` and the README table together. Never pass an empty value (`VAR: ${VAR:-}`) for anything `./data/.env` can also set: the container value shadows the file (dotenv does not override).
+- New services get `image:` in `docker-compose.yml` and `build:` + `pull_policy: build` in `docker-compose.build.yml`; never `build:` in the base file.
+- An env var passed to `api` or `notebooks` goes in `docker-compose.yml`, `.env.example` and the README table together. Never pass an empty value (`VAR: ${VAR:-}`) for anything `./data/.env` can also set: the container value shadows the file (dotenv does not override).
 - The images bake sibling files as they are; do not patch sibling content at build time. Fix it in the sibling repo; a build-time check (like `notebooks/check-install-guards.py`) is fine.
-- Verify a packaging change before pushing: `docker compose config --quiet` for the dev file, the prod file (with `REGISTRY_OWNER`, `W4H_VERSION`, `APP_URL` set) and `-f docker-compose.yml -f docker-compose.ci.yml`; then build and cold-start under a separate `COMPOSE_PROJECT_NAME` with an empty `./data` and a throwaway Postgres. Never cold-start against a real `./data`: the entrypoint chowns it.
+- Verify a packaging change before pushing: `docker compose config --quiet` for `docker-compose.yml`, `-f docker-compose.yml -f docker-compose.build.yml` and `-f docker-compose.yml -f docker-compose.build.yml -f docker-compose.ci.yml`; then build and cold-start under a separate `COMPOSE_PROJECT_NAME` with an empty `./data` and a throwaway Postgres. Never cold-start against a real root-owned `./data`: the entrypoint chowns it.
 
 ## Cross-repo changes
 

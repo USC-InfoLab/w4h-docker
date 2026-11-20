@@ -1,18 +1,11 @@
-# Dev compose builds from the sibling checkouts. pull_policy: build makes `up`
-# rebuild (from cache) instead of pulling the GHCR tag in `image:`, even when
-# REGISTRY_OWNER is set; use docker-compose.prod.yml to run published images.
+# Runs the published images (ghcr.io/<owner>/w4h-*:<version>); never builds.
+# To build from the sibling checkouts, add docker-compose.build.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --wait
+# (or set COMPOSE_FILE=docker-compose.yml:docker-compose.build.yml in .env).
 services:
   api:
-    image: ghcr.io/${REGISTRY_OWNER:-localhost}/w4h-api:${W4H_VERSION:-latest}
-    pull_policy: build
-    build:
-      context: ../w4h-api
-      dockerfile: ../w4h-docker/api/Dockerfile
-      additional_contexts:
-        docs: ../w4h-docs
-        deploy: ../w4h-docker/api
-      args:
-        GIT_COMMIT: ${GIT_COMMIT:-local}
+    image: ghcr.io/${REGISTRY_OWNER:-usc-infolab}/w4h-api:${W4H_VERSION:-latest}
+    restart: unless-stopped
     volumes:
       - ./data:/app/persist
     extra_hosts:
@@ -50,31 +43,17 @@ services:
       start_period: 30s
 
   app:
-    image: ghcr.io/${REGISTRY_OWNER:-localhost}/w4h-app:${W4H_VERSION:-latest}
-    pull_policy: build
-    build:
-      context: ../w4h-app
-      dockerfile: ../w4h-docker/app/Dockerfile
-      additional_contexts:
-        deploy: ../w4h-docker/app
-      args:
-        VITE_JUPYTER_URL: ${VITE_JUPYTER_URL:-http://127.0.0.1:8888}
+    image: ghcr.io/${REGISTRY_OWNER:-usc-infolab}/w4h-app:${W4H_VERSION:-latest}
+    restart: unless-stopped
     ports:
-      - "127.0.0.1:${APP_PORT:-5180}:80"
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-5180}:80"
     depends_on:
       api:
         condition: service_healthy
 
   notebooks:
-    image: ghcr.io/${REGISTRY_OWNER:-localhost}/w4h-notebooks:${W4H_VERSION:-latest}
-    pull_policy: build
-    build:
-      context: ./notebooks
-      additional_contexts:
-        importer: ../w4h-sample-fitbit-csv-importer
-        sample: ../w4h-sample-fitbit-csv
-        wearcompliance: ../w4h-fitbit-wear-compliance
-        mets: ../w4h-compute-mets
+    image: ghcr.io/${REGISTRY_OWNER:-usc-infolab}/w4h-notebooks:${W4H_VERSION:-latest}
+    restart: unless-stopped
     environment:
       W4H_API_BASE: http://api:2026
       W4H_API_KEY: ${W4H_API_KEY:-}
