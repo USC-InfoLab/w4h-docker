@@ -8,6 +8,8 @@
 #   mkdir -p secrets && openssl rand -base64 32 > secrets/pg_password
 #   chmod 700 secrets && chmod 644 secrets/pg_password
 # 644: Postgres and api read it as different uids; secrets/ (700) keeps others out.
+# Never change it after the first start: Postgres sets the password only while the
+# w4h_pgdata volume is empty, so a new file locks api out of the database.
 services:
   api:
     environment:

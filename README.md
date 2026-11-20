@@ -77,6 +77,7 @@ Copy `.env.example` → `.env` only if you need overrides:
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_SECURE`, `SMTP_REPLY_TO` | empty (`SMTP_PORT` 587) | Optional outbound mail. Also required for **Request access** (ADR-028). Passed to `api` only when set here; a value set here (or exported in the shell) overrides Platform Admin → Settings: a Settings save works until the next `api` restart, then this value applies again. Leave unused lines out; a blank `SMTP_HOST=` counts as set |
 | `ACCESS_REQUEST_ALLOWED_DOMAINS` | `usc.edu` | Email domains allowed to request access (comma-separated, exact match) |
 | `REPORT_MAX_BYTES` | `8388608` | Largest published notebook report, in bytes (ADR-029; 8 MB) |
+| `TELEMETRY_TO` | empty | Mailbox for Platform Admin → Usage **Send to W4H team** (ADR-031). Passed to `api` only when set; empty disables Send |
 | `W4H_API_KEY` | empty | For the bundled `notebooks` service after you generate a key in the UI |
 | `W4H_DATASET_ID` | `sample-fitbit-csv` | Catalog dataset id the preloaded importer notebook targets |
 | `W4H_PROJECT_ID`, `W4H_DAILY_WEAR_PCT`, `W4H_OVERALL_WEAR_PCT`, `W4H_WEAR_WINDOWS` | empty, `60`, `60`, `08:00-20:00` | Wear-compliance protocol settings for `wear_compliance.ipynb`; `compute_mets.ipynb` also reads `W4H_PROJECT_ID` |
@@ -131,6 +132,10 @@ Releases: pushing a `v*` tag (or a manual dispatch from `main`) runs `publish.ym
 The `notebooks` build checks that every preloaded notebook guards its own `pip install` cell (`notebooks/check-install-guards.py`; the image patches nothing). A contribution checkout without that guard fails the build; see Troubleshooting.
 
 ## Troubleshooting
+
+**Port already allocated after upgrading**
+
+- Stacks started before the Compose project was named `w4h` run as project `w4h-docker` (the folder name), and those containers keep the app and notebook ports. Stop them once with `docker compose -p w4h-docker down`, then `up` again. `./data` is untouched.
 
 **Setup wizard cannot reach Postgres**
 
