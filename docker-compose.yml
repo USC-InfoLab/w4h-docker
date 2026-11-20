@@ -69,7 +69,7 @@ services:
       W4H_WEAR_WINDOWS: ${W4H_WEAR_WINDOWS:-08:00-20:00}
       W4H_DEFAULT_WEIGHT_KG: ${W4H_DEFAULT_WEIGHT_KG:-70}
     ports:
-      - "127.0.0.1:8888:8888"
+      - "127.0.0.1:${NOTEBOOKS_PORT:-8888}:8888"
     depends_on:
       api:
         condition: service_healthy

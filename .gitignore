@@ -2,6 +2,9 @@
 docker-compose.override.yml
 docker-compose.build.local.yml
 secrets/
+backups/
+dist/
+images-*.tar
 credentials.local.md
 release-*.txt
 __pycache__/
