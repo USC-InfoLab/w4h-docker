@@ -41,6 +41,11 @@ RUN groupadd --system w4h && useradd --system --gid w4h --home /app w4h \
   && chown -R w4h:w4h /app \
   && chmod +x /container-entrypoint.sh
 
+# This image has no Python: in-app Run of importers answers with a pointer to the Jupyter
+# notebooks instead of failing on a clone or a missing run.sh. In the image, not in compose,
+# so an images-only Update carries it.
+ENV CONTRIBUTION_RUNNER_NO_PYTHON=1
+
 # Declared last: an ENV that changes with every commit would invalidate every layer after it,
 # including the slow npm ci and playwright install above.
 ARG GIT_COMMIT=unknown
