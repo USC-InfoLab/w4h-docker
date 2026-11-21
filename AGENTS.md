@@ -32,7 +32,7 @@ Open these together via `w4h-repos.code-workspace` when changing cross-cutting b
 - W4H does **not** store `.ipynb` blobs. Further notebooks users add are theirs.
 - Catalog index of record is **`w4h.contributions`** in Postgres (seeded by `w4h-api`), not `registry/packages.json`.
 - **Request access** (ADR-028) needs SMTP and `APP_URL` in the `api` container, or the public form answers "temporarily unavailable". `ACCESS_REQUEST_ALLOWED_DOMAINS` (default `usc.edu`) and `REPORT_MAX_BYTES` (ADR-029) are passed through `docker-compose.yml`; keep that list in step with `w4h-api/.env.example`.
-- The in-app **Run** of a contribution that needs a checkout (Python importers via `run.sh`, `kind: sql` contributions) does not work in the `api` container yet (MVP D-31). The runner looks under `CONTRIBUTION_RUNNER_REPO_ROOT`, which defaults to the parent of the working directory (`/` in the image); the non-root API user (the owner of `./data`, or `w4h`) cannot write there and the image bundles no checkouts. Run the preloaded notebooks in `notebooks` instead. The Analytics-tab wear/METs summary refresh (`POST /datasets/:id/summary/refresh`) and charts are computed inside the API and do work.
+- The in-app **Run** of a contribution that needs a checkout (Python importers via `run.sh`, `kind: sql` contributions) does not work in the `api` container yet (MVP D-31); for Python importers the image sets `CONTRIBUTION_RUNNER_NO_PYTHON=1`, so the app shows a pointer to the notebooks instead of a clone error. The runner looks under `CONTRIBUTION_RUNNER_REPO_ROOT`, which defaults to the parent of the working directory (`/` in the image); the non-root API user (the owner of `./data`, or `w4h`) cannot write there and the image bundles no checkouts. Run the preloaded notebooks in `notebooks` instead. The Analytics-tab wear/METs summary refresh (`POST /datasets/:id/summary/refresh`) and charts are computed inside the API and do work.
 
 ## This repository
 
@@ -48,7 +48,7 @@ Default published ports: app `127.0.0.1:5180` (`APP_BIND`, `APP_PORT`) and noteb
 |---|---|
 | `docker-compose.yml` | Every install: `image:` only (`ghcr.io/${REGISTRY_OWNER:-usc-infolab}/w4h-*:${W4H_VERSION:-latest}`), no `build:`; `up` pulls only missing images (`docker compose pull` to refresh) |
 | `docker-compose.build.yml` | Overlay for local builds: `build:` + `pull_policy: build` per service, tag `${W4H_VERSION:-dev}`; `up` builds, never pulls |
-| `docker-compose.builtin.yml` | Overlay for the built-in database (ADR-031): `db` service, `secrets/pg_password` for `api` and `db`. Opt-in, so installs without the secret file still start |
+| `docker-compose.builtin.yml` | Overlay for the built-in database (ADR-031): `db` service, `secrets/pg_password` for `api` and `db`, and the person's API key shared from `./data/notebooks` into `notebooks` (`W4H_NOTEBOOK_KEY_FILE`). Opt-in, so installs without the secret file still start |
 | `scripts/build-kit.sh`, `scripts/w4h.sh`, `scripts/w4h.ps1`, `kit/` | Tester kit (ADR-031): build-kit writes `dist/images-<ver>.tar`, `dist/w4h-<ver>.zip`, `dist/release-<ver>.txt`; the launchers install/start/update/backup an unzipped kit; `kit/` holds the double-click wrappers and `README-FIRST.md` copied into the zip |
 | `docker-compose.ci.yml` | Overlay on top of the build overlay for `.github/workflows/publish.yml` (`build --push`): registry cache + release tags |
 
