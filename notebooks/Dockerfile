@@ -36,7 +36,9 @@ COPY check-install-guards.py /tmp/check-install-guards.py
 RUN python3 /tmp/check-install-guards.py /home/jovyan/work/*.ipynb \
   && rm /tmp/check-install-guards.py
 
-RUN chown -R ${NB_UID}:${NB_GID} /home/jovyan/work /home/jovyan/contrib \
+COPY w4h-api-key.py /home/jovyan/.ipython/profile_default/startup/00-w4h-api-key.py
+
+RUN chown -R ${NB_UID}:${NB_GID} /home/jovyan/work /home/jovyan/contrib /home/jovyan/.ipython \
   && rm -rf /tmp/importer /tmp/wearcompliance /tmp/mets /tmp/embraceplus
 
 USER ${NB_UID}

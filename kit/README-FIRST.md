@@ -16,8 +16,15 @@ Later:
 
 To import EmbracePlus data:
 
-1. In W4H: create a dataset, then Profile → API keys → create a key (`w4h_sk_…`).
-2. Add the line `W4H_API_KEY=w4h_sk_…` to the `.env` file in this folder, then run **Start W4H** again.
-3. Open Jupyter with the link **Start W4H** prints (`http://127.0.0.1:8888/lab?token=…`; the token in the link signs you in). Open `import_embraceplus_csv_file.ipynb`. In the file picker, search `.csv` inside your `participant_data/` folder and select all results (file names carry participant and date, so subfolders are not needed).
+1. In W4H: create a project, then on its Datasets tab create an empty dataset. (The **Select importer…** button does not work in this install: importers run in Jupyter.)
+2. Open Jupyter with the link **Start W4H** prints (`http://127.0.0.1:8888/lab?token=…`; the token in the link signs you in). Your API key is already set there; you do not paste it.
+3. Open `work/import_embraceplus_csv_file.ipynb` and run the cells in order. In the file picker, search `.csv` inside your `participant_data/` folder and select all results (file names carry participant and date, so subfolders are not needed). Pick your dataset, review the mapping, then **Import**.
+4. Back in W4H: project → **Analytics** charts the imported signals.
+
+The Fitbit sample works the same way with `work/import_fitbit_csv.ipynb` (name its dataset `sample-fitbit-csv` to use `wear_compliance.ipynb` and `compute_mets.ipynb` afterwards).
+
+**Update W4H** (and **Start W4H** after you edit `.env`) recreates the Jupyter container: notebooks you edited in `work/` are reset. Imported data is in the database and is kept. Download any notebook you changed before an update.
+
+Usage data (for the W4H team): Profile → **Usage export** → **Download usage**. It holds event types, times, durations and route templates only, with no names, emails or file contents.
 
 Keep `secrets/` and `data/`: they hold this install's database password and settings. Do not share them.

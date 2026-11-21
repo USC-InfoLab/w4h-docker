@@ -16,11 +16,19 @@ services:
       # The setup wizard offers "Built-in database" when this host is set and
       # /run/secrets/pg_password exists. The api reads the password file itself.
       W4H_BUILTIN_DB_HOST: db
+      # The person's API key, shared with notebooks so importers need no copy/paste.
+      W4H_NOTEBOOK_KEY_FILE: /app/persist/notebooks/api_key
     secrets:
       - pg_password
     depends_on:
       db:
         condition: service_healthy
+
+  notebooks:
+    volumes:
+      # Read by the IPython startup file in the notebooks image (sets W4H_API_KEY).
+      # The launcher creates ./data/notebooks first; Docker would create it root-owned.
+      - ./data/notebooks:/run/w4h:ro
 
   db:
     image: postgres:16

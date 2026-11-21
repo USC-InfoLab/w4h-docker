@@ -68,6 +68,9 @@ prepare() {
     say "created data/.env (TOKEN_SECRET)"
   fi
   chmod 600 data/.env
+  # API key shared with the notebooks container (built-in overlay); 755: it reads as another uid.
+  mkdir -p data/notebooks
+  chmod 755 data/notebooks
 }
 
 # The one images-<version>.tar in the kit folder, or empty. More than one is refused:
@@ -161,7 +164,7 @@ backup() {
   [ "$(db_mode)" != external ] || { say "backup: this install uses your own PostgreSQL; back it up with your usual tools."; return 0; }
   compose_files
   if [ -z "$(docker compose ps -q --status running db 2>/dev/null)" ]; then
-    [ -z "$(db_mode)" ] && { say "backup: setup not finished yet; nothing to back up."; return 0; }
+    [ "$(db_set_up)" = 0 ] && { say "backup: setup not finished yet; nothing to back up."; return 0; }
     die "the database is not running. Run Start W4H first, then try again."
   fi
   mkdir -p backups && chmod 700 backups

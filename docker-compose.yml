@@ -20,6 +20,10 @@ services:
       API_PUBLIC_URL: ${API_PUBLIC_URL:-${APP_URL:-http://127.0.0.1:5180}/api}
       BCRYPT_ROUNDS: ${BCRYPT_ROUNDS:-12}
       DOCS_REPO_PATH: /w4h-docs
+      # The image has no Python: in-app Run of importers answers with a pointer to the
+      # Jupyter notebooks instead. SQL contributions run in-process and clone here.
+      CONTRIBUTION_RUNNER_NO_PYTHON: "1"
+      CONTRIBUTION_RUNNER_REPO_ROOT: /app/persist/contributions
       # SMTP is passed only when set in .env. An empty value here would shadow the
       # settings saved in Platform Admin -> Settings (./data/.env): dotenv never
       # overrides a variable that already exists in the container.

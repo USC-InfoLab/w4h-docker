@@ -13,7 +13,7 @@ name: publish-images
 # w4h-docker is built at the tagged commit. The sibling repos are NOT tagged:
 # w4h-api and w4h-app are built from feat/docker-local-db (ADR-031 built-in
 # install; switch back to master/main once it merges), the rest from their default
-# branch (w4h-fitbit-wear-compliance's default is feature/wp2-cli).
+# branch (w4h-fitbit-wear-compliance: fix/notebook-install-guard until it merges).
 # release-<version>.txt (workflow artifact) records the exact commits.
 # Dispatch manually from main only: nothing else stops another branch moving :latest.
 
@@ -111,6 +111,10 @@ jobs:
           persist-credentials: false
           repository: USC-InfoLab/w4h-fitbit-wear-compliance
           path: w4h-fitbit-wear-compliance
+          # Default branch feature/wp2-cli has an unguarded pip cell, which
+          # notebooks/check-install-guards.py rejects. Drop this ref once
+          # fix/notebook-install-guard (w4h-fitbit-wear-compliance PR #1) merges.
+          ref: fix/notebook-install-guard
           token: ${{ secrets.WORKSPACE_REPO_TOKEN }}
       - uses: actions/checkout@v4
         with:

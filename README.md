@@ -36,8 +36,13 @@ docker compose up -d --wait
 ```bash
 mkdir -p secrets && openssl rand -base64 32 > secrets/pg_password
 chmod 700 secrets && chmod 644 secrets/pg_password
+mkdir -p data/notebooks && chmod 755 data/notebooks
 docker compose -f docker-compose.yml -f docker-compose.builtin.yml up -d --wait
 ```
+
+In built-in mode the API writes the person's API key to `data/notebooks/api_key`, mounted read-only into `notebooks`; an IPython startup file sets `W4H_API_KEY` from it at every kernel start (a `W4H_API_KEY` in `.env` wins). Create `data/notebooks` first, or Docker creates it root-owned and the key is not shared.
+
+In-app **Run** of Python importers is off in this image (`CONTRIBUTION_RUNNER_NO_PYTHON`, no Python in `api`): the app answers with a pointer to the Jupyter notebooks. SQL contributions still run in-process and are cloned into `data/contributions`.
 
 **Tester kit.** `scripts/build-kit.sh <version>` builds the three images from the sibling checkouts and writes to `dist/`: `images-<version>.tar` (the images plus `postgres:16`), `w4h-<version>.zip` (compose files, launchers, `README-FIRST.md`; no secrets) and `release-<version>.txt` (the commit of every repo). Testers unzip, put the tar in the folder and double-click **Install W4H** (`scripts/w4h.sh install|start|update|backup` on Linux, `scripts/w4h.ps1` behind the `.bat` files on Windows). The launcher creates `secrets/pg_password` and `data/.env` (`TOKEN_SECRET`) once, uses the built-in overlay unless `data/.env` says `W4H_DB_MODE=external`, and `update` writes `backups/w4h-<ts>.dump` before it loads the newest tar and recreates `api`, `app` and `notebooks` (never `db`).
 

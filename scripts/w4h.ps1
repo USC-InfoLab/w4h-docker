@@ -46,7 +46,8 @@ function RandomBytes($n) {
 function WriteLf($path, $text) { [System.IO.File]::WriteAllText((Join-Path $Kit $path), "$text`n") }
 
 function Prepare {
-  foreach ($d in 'secrets', 'data', 'backups') { New-Item -ItemType Directory -Force $d | Out-Null }
+  # data\notebooks: API key shared with the notebooks container (built-in overlay).
+  foreach ($d in 'secrets', 'data', 'data/notebooks', 'backups') { New-Item -ItemType Directory -Force $d | Out-Null }
   if (-not (Test-Path secrets/pg_password) -or (Get-Item secrets/pg_password).Length -eq 0) {
     WriteLf 'secrets/pg_password' ([Convert]::ToBase64String((RandomBytes 32)))
     Say 'created secrets\pg_password (random, per install)'
@@ -138,7 +139,7 @@ function Backup {
   ComposeFiles
   $running = & { $ErrorActionPreference = 'Continue'; docker compose ps -q --status running db 2>$null }
   if (-not $running) {
-    if (-not (DbMode)) { Say 'backup: setup not finished yet; nothing to back up.'; return }
+    if (-not (DbSetUp)) { Say 'backup: setup not finished yet; nothing to back up.'; return }
     Die 'the database is not running. Run Start W4H first, then try again.'
   }
   New-Item -ItemType Directory -Force backups | Out-Null
