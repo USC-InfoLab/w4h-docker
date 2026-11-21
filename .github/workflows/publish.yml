@@ -140,10 +140,12 @@ jobs:
         run: |
           # GET / on the API reports this value, so it is the w4h-api commit, not w4h-docker's.
           GIT_COMMIT="$(git -C ../w4h-api rev-parse HEAD)"
+          # Version label shown in the app (w4h-app src/utils/release.js).
+          APP_GIT_COMMIT="$(git -C ../w4h-app rev-parse --short HEAD)"
           # A prerelease must not move :latest.
           W4H_LATEST_TAG=latest
           case "$W4H_VERSION" in *-*) W4H_LATEST_TAG=next ;; esac
-          export GIT_COMMIT W4H_LATEST_TAG
+          export GIT_COMMIT APP_GIT_COMMIT W4H_LATEST_TAG
           docker compose -f docker-compose.yml -f docker-compose.build.yml -f docker-compose.ci.yml build --push
 
       - name: Record source commits

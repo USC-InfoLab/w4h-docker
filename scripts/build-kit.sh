@@ -29,7 +29,7 @@ release="$DIST/release-$VER.txt"
   for r in "${REPOS[@]}"; do
     sha=$(git -C "../$r" rev-parse HEAD)
     branch=$(git -C "../$r" rev-parse --abbrev-ref HEAD)
-    dirty=""; [ -z "$(git -C "../$r" status --porcelain --untracked-files=no)" ] || dirty=" (uncommitted changes)"
+    dirty=""; [ -z "$(git -C "../$r" status --porcelain --untracked-files=normal)" ] || dirty=" (uncommitted changes)"
     printf '* %-34s %s %s%s\n' "$r" "$sha" "$branch" "$dirty"
   done
 } > "$release"
@@ -44,7 +44,8 @@ files=(-f docker-compose.yml -f docker-compose.build.yml)
 
 export W4H_VERSION="$VER" REGISTRY_OWNER="$OWNER"
 GIT_COMMIT="$(git -C ../w4h-api rev-parse HEAD)"
-export GIT_COMMIT
+APP_GIT_COMMIT="$(git -C ../w4h-app rev-parse --short HEAD)"
+export GIT_COMMIT APP_GIT_COMMIT
 # COMPOSE_FILE from a local .env must not add or drop files here.
 COMPOSE_FILE= docker compose "${files[@]}" build api app notebooks
 

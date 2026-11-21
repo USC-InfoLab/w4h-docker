@@ -19,8 +19,16 @@ function EnvGet($key, $file) {
   $line = Get-Content $file | Where-Object { $_ -match "^$key=" } | Select-Object -Last 1
   if ($line) { return $line.Substring($key.Length + 1) } else { return '' }
 }
-function DbMode { EnvGet 'W4H_DB_MODE' 'data/.env' }
+# W4H_DB_MODE is written by the setup wizard; older installs only have DB_HOST, and any
+# DB_HOST other than the built-in `db` is an external PostgreSQL.
+function DbMode {
+  $m = EnvGet 'W4H_DB_MODE' 'data/.env'; $h = EnvGet 'DB_HOST' 'data/.env'
+  if (-not $m -and $h -and $h -ne 'db') { 'external' } else { $m }
+}
+# True when the setup wizard finished (data/.env names a database).
+function DbSetUp { [bool](EnvGet 'DB_HOST' 'data/.env') }
 function AppPort { $p = EnvGet 'APP_PORT' '.env'; if ($p) { $p } else { '5180' } }
+function NbPort { $p = EnvGet 'NOTEBOOKS_PORT' '.env'; if ($p) { $p } else { '8888' } }
 
 function ComposeFiles {
   if ((DbMode) -eq 'external') { $env:COMPOSE_FILE = 'docker-compose.yml' }
@@ -55,27 +63,30 @@ function Prepare {
   }
 }
 
+# The one images-<version>.tar in the kit folder, or $null. More than one is refused
+# (same rule as w4h.sh): the tester keeps only the file they mean.
 function NewestTar {
-  Get-ChildItem -Filter 'images-*.tar' -ErrorAction SilentlyContinue |
-    # Version, then prerelease number (pilot.10 after pilot.2); a release sorts after its prereleases.
-    Sort-Object { [version](($_.BaseName -replace '^images-', '') -replace '-.*$', '') },
-                { if ($_.BaseName -match '-.*\.(\d+)$') { [int]$Matches[1] } elseif ($_.BaseName -match '-') { -1 } else { [int]::MaxValue } } |
-    Select-Object -Last 1
+  $tars = @(Get-ChildItem -Filter 'images-*.tar' -ErrorAction SilentlyContinue)
+  if ($tars.Count -gt 1) { Die "found $($tars.Count) images-*.tar files: $(($tars | ForEach-Object Name) -join ', '). Keep only the one you want and try again." }
+  if ($tars.Count -eq 1) { $tars[0] } else { $null }
 }
 
 function LoadTar($tar) {
   $ver = $tar.BaseName -replace '^images-', ''
+  # A browser's second download is "images-0.3.0 (1).tar": rename it, do not guess.
+  if ($ver -notmatch '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$') { Die "$($tar.Name): name must be images-<version>.tar (e.g. images-0.2.0.tar); rename it and try again." }
   Say "loading $($tar.Name) (this takes a few minutes)"
   docker load -i $tar.FullName | Out-Null
   if ($LASTEXITCODE -ne 0) { Die "docker load failed for $($tar.Name)" }
+  $owner = EnvGet 'REGISTRY_OWNER' '.env'; if (-not $owner) { $owner = 'usc-infolab' }
+  foreach ($s in 'api', 'app', 'notebooks') {
+    & { $ErrorActionPreference = 'Continue'; docker image inspect "ghcr.io/$owner/w4h-${s}:$ver" 2>$null | Out-Null }
+    if ($LASTEXITCODE -ne 0) { Die "$($tar.Name) does not contain w4h-${s}:$ver; ask for a new images file." }
+  }
   $lines = @(); if (Test-Path .env) { $lines = @(Get-Content .env | Where-Object { $_ -notmatch '^W4H_VERSION=' }) }
   $lines += "W4H_VERSION=$ver"
   WriteLf '.env' ($lines -join "`n")
   Say "using images $ver"
-}
-
-function ApiConfigured {
-  try { return [bool](Invoke-RestMethod -TimeoutSec 5 "http://127.0.0.1:$(AppPort)/api/config/status").configured } catch { return $false }
 }
 
 # /config/status answers 200 even when the database is unreachable, so wait for
@@ -93,7 +104,20 @@ function WaitApi($need) {
 function OpenBrowser {
   $url = "http://127.0.0.1:$(AppPort)"
   Say "W4H is running: $url"
+  JupyterUrl
   Start-Process $url
+}
+
+# Jupyter asks for a token the tester cannot see: print a link that carries it.
+function JupyterUrl {
+  $tok = $null
+  for ($i = 0; $i -lt 12 -and -not $tok; $i++) {
+    # Native stderr under ErrorActionPreference=Stop would end the script on PS 5.1.
+    $list = & { $ErrorActionPreference = 'Continue'; (docker compose exec -T notebooks jupyter server list 2>$null) -join "`n" }
+    if ($list -match '[?&]token=([0-9a-zA-Z]+)') { $tok = $Matches[1] } else { Start-Sleep 5 }
+  }
+  if ($tok) { Say "Jupyter (notebooks): http://127.0.0.1:$(NbPort)/lab?token=$tok" }
+  else { Say 'Jupyter is not answering yet; run Start W4H again later for its link.' }
 }
 
 function CleanupIdleDb {
@@ -137,8 +161,10 @@ function CheckProject {
   # Assign first: PowerShell 5.1 ConvertFrom-Json passes a JSON array down the pipe as one object.
   $all = (docker compose ls -a --format json 2>$null) | ConvertFrom-Json
   $proj = $all | Where-Object { $_.Name -eq $name }
-  if ($proj -and ($proj.ConfigFiles -split '[,;]' | Where-Object { $_ -and -not $_.StartsWith($Kit, [StringComparison]::OrdinalIgnoreCase) })) {
-    Die "another W4H install (project '$name') runs from a different folder. To keep both, add COMPOSE_PROJECT_NAME=w4h2, APP_PORT=5181 and NOTEBOOKS_PORT=8889 to .env here."
+  # Trailing '\' so a sibling folder ("...pilot.1 (2)", "...pilot.10") is not taken for this one.
+  $prefix = $Kit.TrimEnd('\') + '\'
+  if ($proj -and ($proj.ConfigFiles -split '[,;]' | Where-Object { $_ -and -not $_.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) })) {
+    Die "another W4H install (project '$name') runs from a different folder. To keep both, add COMPOSE_PROJECT_NAME=w4h2, APP_PORT=5181, APP_URL=http://127.0.0.1:5181 and NOTEBOOKS_PORT=8889 to .env here."
   }
 }
 
@@ -153,7 +179,7 @@ switch ($Command) {
   'install' { Prepare; $t = NewestTar; if ($t) { LoadTar $t }; Up; OpenBrowser }
   'start'   { Prepare; ComposeFiles; CleanupIdleDb; Up; OpenBrowser }
   'update'  {
-    CheckProject; Prepare; $was = ApiConfigured; Backup; $t = NewestTar; ComposeFiles
+    CheckProject; Prepare; $was = DbSetUp; Backup; $t = NewestTar; ComposeFiles
     if ($t) { LoadTar $t } else { docker compose pull api app notebooks; if ($LASTEXITCODE -ne 0) { Die 'pull failed' } }
     docker compose up -d --no-deps api app notebooks
     if ($LASTEXITCODE -ne 0) { Die 'docker compose up failed' }

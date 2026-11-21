@@ -27,8 +27,17 @@ env_get() {
   sed -n "s/^$1=//p" "$2" | tail -n 1
 }
 
-db_mode() { env_get W4H_DB_MODE data/.env; }
+# W4H_DB_MODE is written by the setup wizard; installs set up before it existed only have
+# DB_HOST, and any DB_HOST other than the built-in `db` is an external PostgreSQL.
+db_mode() {
+  local m h; m="$(env_get W4H_DB_MODE data/.env)"; h="$(env_get DB_HOST data/.env)"
+  if [ -z "$m" ] && [ -n "$h" ] && [ "$h" != db ]; then m=external; fi
+  echo "$m"
+}
+# 1 when the setup wizard finished (data/.env names a database), else 0.
+db_set_up() { [ -n "$(env_get DB_HOST data/.env)" ] && echo 1 || echo 0; }
 app_port() { local p; p="$(env_get APP_PORT .env)"; echo "${p:-5180}"; }
+nb_port() { local p; p="$(env_get NOTEBOOKS_PORT .env)"; echo "${p:-8888}"; }
 
 # Built-in overlay unless the wizard chose external PostgreSQL.
 compose_files() {
@@ -61,15 +70,27 @@ prepare() {
   chmod 600 data/.env
 }
 
-# Newest images-<version>.tar in the kit folder, or empty.
-newest_tar() { ls -1 images-*.tar 2>/dev/null | sort -V | tail -n 1 || true; }
+# The one images-<version>.tar in the kit folder, or empty. More than one is refused:
+# guessing "newest" from file names picked a prerelease over its release.
+newest_tar() {
+  local n
+  n="$(ls -1 images-*.tar 2>/dev/null | wc -l | tr -d ' ')"
+  [ "$n" -le 1 ] || die "found $n images-*.tar files: $(ls images-*.tar | tr '\n' ' ')- keep only the one you want and try again."
+  ls -1 images-*.tar 2>/dev/null || true
+}
 
 # Load the tar and point .env W4H_VERSION at its version.
 load_tar() {
   local tar="$1" ver
   ver="${tar#images-}"; ver="${ver%.tar}"
+  # A browser's second download is "images-0.3.0 (1).tar": rename it, do not guess.
+  [[ "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || die "$tar: name must be images-<version>.tar (e.g. images-0.2.0.tar); rename it and try again."
   say "loading $tar (this takes a few minutes)"
   docker load -i "$tar" >/dev/null
+  local owner; owner="$(env_get REGISTRY_OWNER .env)"; owner="${owner:-usc-infolab}"
+  for s in api app notebooks; do
+    docker image inspect "ghcr.io/$owner/w4h-$s:$ver" >/dev/null 2>&1 || die "$tar does not contain w4h-$s:$ver; ask for a new images file."
+  done
   touch .env
   if grep -q '^W4H_VERSION=' .env; then
     sed -i.bak "s/^W4H_VERSION=.*/W4H_VERSION=$ver/" .env
@@ -82,8 +103,6 @@ load_tar() {
 
 status_url() { echo "http://127.0.0.1:$(app_port)/api/config/status"; }
 
-# 1 if the API reports a configured database, else 0 (also when it does not answer).
-api_configured() { curl -fsS -m 5 "$(status_url)" 2>/dev/null | grep -c '"configured":true' || true; }
 
 # Wait for the API; if it had a database before the update ($1 = 1), wait for that too:
 # /config/status answers 200 even when the database is unreachable.
@@ -101,8 +120,24 @@ wait_api() {
 open_browser() {
   local url="http://127.0.0.1:$(app_port)"
   say "W4H is running: $url"
+  jupyter_url
   if command -v open >/dev/null && [ "$(uname)" = Darwin ]; then open "$url"
   elif command -v xdg-open >/dev/null; then xdg-open "$url" >/dev/null 2>&1 || true
+  fi
+}
+
+# Jupyter asks for a token the tester cannot see: print a link that carries it.
+jupyter_url() {
+  local tok i
+  for i in $(seq 1 12); do
+    tok="$(docker compose exec -T notebooks jupyter server list 2>/dev/null | sed -n 's/.*[?&]token=\([0-9a-zA-Z]*\).*/\1/p' | head -n 1 || true)"
+    [ -n "$tok" ] && break
+    sleep 5
+  done
+  if [ -n "$tok" ]; then
+    say "Jupyter (notebooks): http://127.0.0.1:$(nb_port)/lab?token=$tok"
+  else
+    say "Jupyter is not answering yet; run Start W4H again later for its link."
   fi
 }
 
@@ -147,7 +182,7 @@ check_project() {
   files="$(docker compose ls -a 2>/dev/null | awk -v n="$name" '$1 == n { sub(/^[^\/]*/, ""); print }')"
   [ -z "$files" ] && return 0
   if printf '%s\n' "$files" | tr ',' '\n' | grep -qv "^$KIT/"; then
-    die "another W4H install (project '$name') runs from a different folder. To keep both, add COMPOSE_PROJECT_NAME=w4h2, APP_PORT=5181 and NOTEBOOKS_PORT=8889 to .env here."
+    die "another W4H install (project '$name') runs from a different folder. To keep both, add COMPOSE_PROJECT_NAME=w4h2, APP_PORT=5181, APP_URL=http://127.0.0.1:5181 and NOTEBOOKS_PORT=8889 to .env here."
   fi
 }
 
@@ -175,7 +210,7 @@ case "${1:-}" in
   update)
     check_project
     prepare
-    was="$(api_configured)"
+    was="$(db_set_up)"
     backup
     tar="$(newest_tar)"
     compose_files

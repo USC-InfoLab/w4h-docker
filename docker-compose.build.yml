@@ -26,6 +26,8 @@ services:
         deploy: ../w4h-docker/app
       args:
         VITE_JUPYTER_URL: ${VITE_JUPYTER_URL:-http://127.0.0.1:8888}
+        VITE_VERSION: ${W4H_VERSION:-dev}
+        VITE_GIT_HASH: ${APP_GIT_COMMIT:-local}
 
   notebooks:
     image: ghcr.io/${REGISTRY_OWNER:-usc-infolab}/w4h-notebooks:${W4H_VERSION:-dev}
