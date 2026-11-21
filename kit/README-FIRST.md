@@ -21,7 +21,7 @@ To import EmbracePlus data:
 3. Open `work/import_embraceplus_csv_file.ipynb` and run the cells in order. In the file picker, search `.csv` inside your `participant_data/` folder and select all results (file names carry participant and date, so subfolders are not needed). Pick your dataset, review the mapping, then **Import**.
 4. Back in W4H: project → **Analytics** charts the imported signals.
 
-The Fitbit sample works the same way with `work/import_fitbit_csv.ipynb` (name its dataset `sample-fitbit-csv` to use `wear_compliance.ipynb` and `compute_mets.ipynb` afterwards).
+The Fitbit sample works the same way with `work/import_fitbit_csv.ipynb` (name its dataset `sample-fitbit-csv` to use `wear_compliance.ipynb` and `compute_mets.ipynb` afterwards). **Analytics → Run analysis…** does not work in this install either; use those notebooks.
 
 **Update W4H** (and **Start W4H** after you edit `.env`) recreates the Jupyter container: notebooks you edited in `work/` are reset. Imported data is in the database and is kept. Download any notebook you changed before an update.
 
