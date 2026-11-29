@@ -22,7 +22,7 @@ Open http://127.0.0.1:5180. The first person signs up and becomes Admin; **save 
 
 An update keeps the database, accounts, API keys and mail settings. It first writes a dump to the `w4h_backups` volume (last five kept). If the backup or a migration fails, the new version does not start; go back to the previous images and run the command again.
 
-- **Email:** Profile → Email (SMTP).
+- **Email:** works out of the box through the W4H mail relay; the tester sets up nothing. Each kit carries a `.env` next to `docker-compose.pilot.yml` with `W4H_MAIL_RELAY_URL` and that tester's own `W4H_MAIL_RELAY_TOKEN` (see `kit.env.example`; issue tokens as in `mail-relay/README.md`). The W4H Gmail password stays on the relay. A Super admin can still save their own SMTP server in Profile → Email, which then takes over.
 - **Test signals:** Start test / End test in the top bar.
 - **Logs:** Profile → Usage export → Download.
 

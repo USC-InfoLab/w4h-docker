@@ -1,0 +1,16 @@
+{
+  "name": "w4h-mail-relay",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Sends W4H pilot mail from the W4H Gmail address so installs never hold the Gmail password (ADR-031 §7).",
+  "main": "relay.mjs",
+  "scripts": {
+    "start": "node relay.mjs",
+    "tokens": "node tokens.mjs",
+    "test": "node --test relay.test.mjs"
+  },
+  "dependencies": {
+    "nodemailer": "^8.0.1"
+  }
+}

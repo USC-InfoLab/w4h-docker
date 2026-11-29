@@ -69,6 +69,11 @@ services:
       API_PUBLIC_URL: http://127.0.0.1:${APP_PORT:-5180}/api
       DOCS_REPO_PATH: /w4h-docs
       # No SMTP_* or TELEMETRY_TO here: an empty value would hide the saved one.
+      # Email through the W4H mail relay (ADR-031 §7). Both come from the kit's .env, which
+      # Compose reads on its own; the Gmail password stays on the relay. SMTP saved in
+      # Settings still wins. Different names from SMTP_*, so empty values hide nothing.
+      W4H_MAIL_RELAY_URL: ${W4H_MAIL_RELAY_URL:-}
+      W4H_MAIL_RELAY_TOKEN: ${W4H_MAIL_RELAY_TOKEN:-}
     volumes:
       - w4h_config:/config
       - w4h_dbsecret:/dbsecret:ro
