@@ -1,0 +1,100 @@
+# W4H pilot package (ADR-031): one computer, its own PostgreSQL 18, everything in images.
+# Install and update are the same command; data lives in named volumes:
+#   docker compose -f docker-compose.pilot.yml up -d --wait
+# Never run `down -v`: it deletes the database.
+name: w4h
+
+services:
+  setup:
+    image: ${W4H_IMAGE:-w4h}-db:${W4H_VERSION:-pilot}
+    entrypoint: ["/usr/local/bin/w4h-setup"]
+    user: root
+    network_mode: none
+    environment:
+      TELEMETRY_TO: ${TELEMETRY_TO:-}
+    volumes:
+      - w4h_config:/config
+      - w4h_dbsecret:/dbsecret
+
+  db:
+    image: ${W4H_IMAGE:-w4h}-db:${W4H_VERSION:-pilot}
+    restart: unless-stopped
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    environment:
+      POSTGRES_USER: w4h
+      POSTGRES_DB: w4h
+      POSTGRES_PASSWORD_FILE: /dbsecret/pg_password
+    volumes:
+      - w4h_pgdata:/var/lib/postgresql
+      - w4h_dbsecret:/dbsecret:ro
+    shm_size: 256mb
+    stop_grace_period: 1m
+    healthcheck:
+      # TCP, not the socket: the image's temporary init server listens on the socket only.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "w4h", "-d", "w4h"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # Runs before the API. Dumps the database when the release changed; failure stops the update.
+  backup:
+    image: ${W4H_IMAGE:-w4h}-db:${W4H_VERSION:-pilot}
+    entrypoint: ["/usr/local/bin/w4h-backup"]
+    user: root
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - w4h_dbsecret:/dbsecret:ro
+      - w4h_backups:/backups
+
+  api:
+    image: ${W4H_IMAGE:-w4h}-api:${W4H_VERSION:-pilot}
+    restart: unless-stopped
+    depends_on:
+      backup:
+        condition: service_completed_successfully
+    environment:
+      W4H_ENV_FILE: /config/.env
+      W4H_INSTALL_TYPE: pilot
+      W4H_BUILTIN_DB_HOST: db
+      W4H_BUILTIN_DB_PASSWORD_FILE: /dbsecret/pg_password
+      W4H_BUNDLED_CONTRIBUTIONS: "1"
+      CONTRIBUTION_RUNNER_REPO_ROOT: /opt/w4h/contributions
+      NODE_ENV: production
+      PORT: 2026
+      APP_URL: http://127.0.0.1:${APP_PORT:-5180}
+      API_PUBLIC_URL: http://127.0.0.1:${APP_PORT:-5180}/api
+      DOCS_REPO_PATH: /w4h-docs
+      # No SMTP_* or TELEMETRY_TO here: an empty value would hide the saved one.
+    volumes:
+      - w4h_config:/config
+      - w4h_dbsecret:/dbsecret:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:2026/config/status').then(r=>r.json()).then(s=>process.exit(s.configured?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 90s
+
+  app:
+    image: ${W4H_IMAGE:-w4h}-app:${W4H_VERSION:-pilot}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      # This computer only: the first-run screen has no sign-in.
+      - "127.0.0.1:${APP_PORT:-5180}:80"
+
+volumes:
+  w4h_pgdata:
+    name: ${W4H_VOLUME_PREFIX:-w4h}_pgdata
+  w4h_dbsecret:
+    name: ${W4H_VOLUME_PREFIX:-w4h}_dbsecret
+  w4h_config:
+    name: ${W4H_VOLUME_PREFIX:-w4h}_config
+  w4h_backups:
+    name: ${W4H_VOLUME_PREFIX:-w4h}_backups

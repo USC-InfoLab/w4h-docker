@@ -1,0 +1,22 @@
+#!/bin/sh
+# Before a new release starts: dump the database, check the dump, keep the last five (ADR-031 §9).
+set -eu
+umask 077
+release=$(cat /etc/w4h-release)
+marker=/backups/.release
+export PGPASSWORD="$(cat /dbsecret/pg_password)" PGHOST=db PGUSER=w4h PGDATABASE=w4h
+
+if [ "$(cat "$marker" 2>/dev/null || true)" = "$release" ]; then
+  echo "backup: release unchanged, nothing to do"; exit 0
+fi
+has=$(psql -v ON_ERROR_STOP=1 -tAc "SELECT to_regclass('w4h.users') IS NOT NULL")
+if [ "$has" = t ]; then
+  out="/backups/w4h-$(date -u +%Y%m%d-%H%M%S).dump"
+  rm -f /backups/*.part
+  pg_dump -Fc -f "$out.part"
+  pg_restore -l "$out.part" > /dev/null
+  mv "$out.part" "$out"
+  echo "backup: wrote $out"
+  ls -1 /backups/w4h-*.dump | sort -r | tail -n +6 | xargs -r rm -f
+fi
+echo "$release" > "$marker"

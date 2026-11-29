@@ -59,7 +59,7 @@ async function main() {
   await waitForDb();
 
   const { ensureSchema } = await import('./lib/db-init.js');
-  await ensureSchema();
+  await ensureSchema(); // also runs migrations; a failure exits and the API does not start
   console.log('[entrypoint] Schema ensured');
 
   const { importDocs } = await import('./lib/utils/docs.js');

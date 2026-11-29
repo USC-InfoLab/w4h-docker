@@ -1,0 +1,45 @@
+# Pilot API image (ADR-031): Node, Python, Help, and every runnable contribution.
+FROM node:22
+ENV DEBIAN_FRONTEND=noninteractive TZ=Etc/UTC PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv \
+  && rm -rf /var/lib/apt/lists/* \
+  && groupadd -g 10001 w4h && useradd -u 10001 -g w4h -d /home/w4h -m w4h
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev && npx playwright install --with-deps chromium && chmod -R o+rX /ms-playwright
+
+COPY --from=w4h-sample-fitbit-csv . /opt/w4h/contributions/w4h-sample-fitbit-csv
+COPY --from=w4h-sample-fitbit-csv-importer . /opt/w4h/contributions/w4h-sample-fitbit-csv-importer
+COPY --from=w4h-sample-icde-demo-csv . /opt/w4h/contributions/w4h-sample-icde-demo-csv
+COPY --from=w4h-sample-icde-demo-csv-importer . /opt/w4h/contributions/w4h-sample-icde-demo-csv-importer
+COPY --from=w4h-fitbit-csv-file-importer . /opt/w4h/contributions/w4h-fitbit-csv-file-importer
+COPY --from=w4h-glucose-monitor-csv-file-importer . /opt/w4h/contributions/w4h-glucose-monitor-csv-file-importer
+COPY --from=w4h-data-recorder-csv-file-importer . /opt/w4h/contributions/w4h-data-recorder-csv-file-importer
+COPY --from=w4h-embraceplus-csv-file-importer . /opt/w4h/contributions/w4h-embraceplus-csv-file-importer
+COPY --from=w4h-sql-compute-mets . /opt/w4h/contributions/w4h-sql-compute-mets
+COPY --from=deploy bundle-contributions.sh /tmp/bundle.sh
+COPY data/schema.sql /tmp/schema.sql
+RUN sed -i 's/\r$//' /tmp/bundle.sh && sh /tmp/bundle.sh /tmp/schema.sql /opt/w4h/contributions \
+  && rm /tmp/bundle.sh /tmp/schema.sql
+
+COPY app.js auth.js db.js .env.example ./
+COPY bin ./bin
+COPY data ./data
+COPY lib ./lib
+COPY routes ./routes
+COPY sql ./sql
+COPY --from=deploy docker-entrypoint.mjs ./docker-entrypoint.mjs
+# Named paths, never the whole checkout: it may hold a local .env and .git.
+COPY --from=docs *.md /w4h-docs/
+COPY --from=docs dev /w4h-docs/dev
+COPY --from=docs guide /w4h-docs/guide
+COPY --from=docs faq /w4h-docs/faq
+COPY --from=docs releases /w4h-docs/releases
+COPY --from=docs media /w4h-docs/media
+RUN mkdir /config && chown w4h:w4h /config
+USER w4h
+ENV HOME=/home/w4h
+ARG GIT_COMMIT=unknown
+ENV GIT_COMMIT=${GIT_COMMIT}
+EXPOSE 2026
+ENTRYPOINT ["node", "docker-entrypoint.mjs"]

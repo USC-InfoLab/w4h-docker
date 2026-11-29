@@ -1,0 +1,42 @@
+# Build the pilot images by hand, on the kind of machine that will run them:
+#   docker compose -f docker-compose.pilot.yml -f docker-compose.pilot.build.yml build
+# Needs the sibling checkouts next to w4h-docker (W4H_SIBLINGS overrides where the packages are).
+services:
+  setup:
+    build: &db
+      context: .
+      dockerfile: db/Dockerfile
+      additional_contexts:
+        fft: ${W4H_SIBLINGS:-..}/fft_approximate
+      args:
+        W4H_RELEASE: ${W4H_RELEASE:-local}
+  db:
+    build: *db
+  backup:
+    build: *db
+  api:
+    build:
+      context: ../w4h-api
+      dockerfile: ../w4h-docker/api/Dockerfile.pilot
+      additional_contexts:
+        deploy: ../w4h-docker/api
+        docs: ../w4h-docs
+        w4h-sample-fitbit-csv: ${W4H_SIBLINGS:-..}/w4h-sample-fitbit-csv
+        w4h-sample-fitbit-csv-importer: ${W4H_SIBLINGS:-..}/w4h-sample-fitbit-csv-importer
+        w4h-sample-icde-demo-csv: ${W4H_SIBLINGS:-..}/w4h-sample-icde-demo-csv
+        w4h-sample-icde-demo-csv-importer: ${W4H_SIBLINGS:-..}/w4h-sample-icde-demo-csv-importer
+        w4h-fitbit-csv-file-importer: ${W4H_SIBLINGS:-..}/w4h-fitbit-csv-file-importer
+        w4h-glucose-monitor-csv-file-importer: ${W4H_SIBLINGS:-..}/w4h-glucose-monitor-csv-file-importer
+        w4h-data-recorder-csv-file-importer: ${W4H_SIBLINGS:-..}/w4h-data-recorder-csv-file-importer
+        w4h-embraceplus-csv-file-importer: ${W4H_SIBLINGS:-..}/w4h-embraceplus-csv-file-importer
+        w4h-sql-compute-mets: ${W4H_SIBLINGS:-..}/w4h-sql-compute-mets
+      args:
+        GIT_COMMIT: ${GIT_COMMIT:-local}
+  app:
+    build:
+      context: ../w4h-app
+      dockerfile: ../w4h-docker/app/Dockerfile
+      additional_contexts:
+        deploy: ../w4h-docker/app
+      args:
+        VITE_JUPYTER_URL: ""
