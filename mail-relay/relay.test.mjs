@@ -157,3 +157,23 @@ test('logs never contain subjects, bodies or codes', () => {
   assert.ok(!all.includes('sign-in code'));
   assert.ok(!all.includes('pi@usc.edu'));
 });
+
+test('token in the body works (same contract as the Apps Script relay)', async () => {
+  relay.resetUsageForTests();
+  const r = await post({ ...ok, token: tokenA }, null);
+  assert.equal(r.status, 202);
+});
+
+test('per-tester extra_allowed, with or without a leading @', async () => {
+  const file = process.env.RELAY_TOKENS_FILE;
+  const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const id = tokenA.split('_')[1];
+  data.tokens.find((t) => t.id === id).extra_allowed = 'collab@ucla.edu, @stanford.edu';
+  fs.writeFileSync(file, JSON.stringify(data));
+  const t = new Date(Date.now() + 2000);
+  fs.utimesSync(file, t, t);
+  relay.resetUsageForTests();
+  assert.equal((await post({ ...ok, to: 'collab@ucla.edu' })).status, 202);
+  assert.equal((await post({ ...ok, to: 'prof@stanford.edu' })).status, 202);
+  assert.equal((await post({ ...ok, to: 'other@ucla.edu' })).status, 403);
+});

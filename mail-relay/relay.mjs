@@ -14,7 +14,8 @@ import nodemailer from 'nodemailer';
 
 const env = process.env;
 const num = (v, d) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : d);
-const list = (v) => String(v || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+// "@ucla.edu" and "ucla.edu" both mean the domain; "a@ucla.edu" is one address.
+const list = (v) => String(v || '').split(/[\s,;]+/).map((s) => s.trim().toLowerCase().replace(/^@/, '')).filter(Boolean);
 
 export const config = {
   port: num(env.RELAY_PORT, 8080),
@@ -63,8 +64,10 @@ export function hashSecret(secret) {
   return crypto.createHash('sha256').update(secret).digest('hex');
 }
 
-export function authenticate(header) {
-  const m = /^Bearer\s+w4hmr_([a-z0-9]{8})_([A-Za-z0-9_-]{32,})$/.exec(String(header || '').trim());
+/** Token from `Authorization: Bearer …` or, as the Apps Script relay needs, the body's `token`. */
+export function authenticate(header, bodyToken = '') {
+  const raw = String(header || '').trim().replace(/^Bearer\s+/i, '') || String(bodyToken || '').trim();
+  const m = /^w4hmr_([a-z0-9]{8})_([A-Za-z0-9_-]{32,})$/.exec(raw);
   if (!m) return null;
   const row = loadTokens().get(m[1]);
   if (!row || row.revoked_at) return null;
@@ -106,7 +109,7 @@ function fail(status, error) {
   return { ok: false, status, error };
 }
 
-export function validateMessage(body) {
+export function validateMessage(body, token = {}) {
   if (!body || typeof body !== 'object') return fail(400, 'JSON body required');
   const to = (Array.isArray(body.to) ? body.to : [body.to]).map((s) => String(s || '').trim()).filter(Boolean);
   if (!to.length) return fail(400, 'to is required');
@@ -115,8 +118,12 @@ export function validateMessage(body) {
     const m = EMAIL_RE.exec(addr);
     if (!m) return fail(400, 'Invalid recipient address');
     const domain = m[1].toLowerCase();
-    const allowed = config.allowedRecipients.includes(addr.toLowerCase())
-      || config.allowedDomains.some((d) => domain === d || domain.endsWith(`.${d}`));
+    // Per-install extras (tokens.json `extra_allowed`): addresses or domains for that tester only.
+    const extra = list(Array.isArray(token.extra_allowed) ? token.extra_allowed.join(',') : token.extra_allowed);
+    const addresses = [...config.allowedRecipients, ...extra].filter((e) => e.includes('@'));
+    const domains = [...config.allowedDomains, ...extra].filter((e) => !e.includes('@'));
+    const allowed = addresses.includes(addr.toLowerCase())
+      || domains.some((d) => domain === d || domain.endsWith(`.${d}`));
     if (!allowed) return fail(403, `Recipient domain ${domain} is not allowed by this relay`);
   }
   const subject = String(body.subject || '').trim();
@@ -204,8 +211,8 @@ export async function handle(req, res) {
     return send(res, 404, { error: 'Not found' });
   }
 
-  const token = authenticate(req.headers.authorization);
-  if (!token) {
+  // Reject a request with no token at all before reading its body.
+  if (!req.headers.authorization && !String(req.headers['content-type'] || '').includes('json')) {
     log({ event: 'send', outcome: 'unauthorized' });
     return send(res, 401, { error: 'Invalid or revoked relay token' });
   }
@@ -215,11 +222,17 @@ export async function handle(req, res) {
     const raw = await readBody(req);
     body = JSON.parse(raw.toString('utf8') || '{}');
   } catch (e) {
-    log({ event: 'send', token_id: token.id, outcome: e.status === 413 ? 'too_large' : 'bad_json' });
+    log({ event: 'send', outcome: e.status === 413 ? 'too_large' : 'bad_json' });
     return send(res, e.status || 400, { error: e.status === 413 ? 'Message too large' : 'Body must be JSON' });
   }
 
-  const v = validateMessage(body);
+  const token = authenticate(req.headers.authorization, body?.token);
+  if (!token) {
+    log({ event: 'send', outcome: 'unauthorized' });
+    return send(res, 401, { error: 'Invalid or revoked relay token' });
+  }
+
+  const v = validateMessage(body, token);
   if (!v.ok) {
     log({ event: 'send', token_id: token.id, outcome: 'rejected', status: v.status });
     return send(res, v.status, { error: v.error });
