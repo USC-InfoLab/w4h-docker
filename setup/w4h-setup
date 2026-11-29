@@ -27,6 +27,8 @@ if [ ! -s /config/.env ]; then
     echo "TOKEN_SECRET=$(rand 64)"
     echo "W4H_DB_MODE=builtin"
     [ -z "${TELEMETRY_TO:-}" ] || echo "TELEMETRY_TO=$TELEMETRY_TO"
+    # Report an issue goes here (kit .env; editable later in Settings).
+    [ -z "${HELP_EMAIL:-}" ] || echo "HELP_EMAIL=$HELP_EMAIL"
   } > /config/.env.tmp && mv /config/.env.tmp /config/.env
   echo "setup: created the settings file"
 fi

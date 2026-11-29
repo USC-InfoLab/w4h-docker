@@ -12,6 +12,7 @@ services:
     network_mode: none
     environment:
       TELEMETRY_TO: ${TELEMETRY_TO:-}
+      HELP_EMAIL: ${HELP_EMAIL:-}
     volumes:
       - w4h_config:/config
       - w4h_dbsecret:/dbsecret
