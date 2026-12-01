@@ -46,7 +46,7 @@ Logs hold metadata only (install id, recipient domains, outcome). Subjects and b
 `{ to, subject, text?, html?, reply_to?, attachments?: [{ filename, content_type, content_base64 }] }`.
 Answers `202 { ok, message_id }`, or `400` / `401` / `403` / `413` / `429` / `502` with `{ error }`. `GET /healthz` for health checks.
 
-The W4H API posts to `W4H_MAIL_RELAY_URL` + `/v1/send`, except for a URL ending in `/exec` (the Apps Script relay), which it posts to as given. So a kit's `W4H_MAIL_RELAY_URL` for this relay is its base address (no `/v1/send`), and this relay must not be served at a path ending in `/exec`.
+The W4H API picks the endpoint from the path of `W4H_MAIL_RELAY_URL` (w4h-api `relayEndpoint()`): a path ending in `/exec` (the Apps Script relay) or `/v1/send` is posted to as given, and any other gets `/v1/send` added. So a kit's `W4H_MAIL_RELAY_URL` for this relay is its base address, and this relay must not be served at a path ending in `/exec`.
 
 Per-tester extra recipients: add `"extra_allowed": "collab@ucla.edu, @stanford.edu"` to that tester's entry in `tokens.json`.
 

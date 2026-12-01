@@ -68,18 +68,23 @@ test('health', async () => {
   assert.equal(r.status, 200);
 });
 
-// The W4H API posts to <W4H_MAIL_RELAY_URL>/v1/send unless the URL ends in /exec (Apps Script).
-test('mail is accepted only at POST /v1/send; the base URL and /exec are 404 and send nothing', async () => {
+// w4h-api relayEndpoint() (lib/mailer.js) posts to <W4H_MAIL_RELAY_URL>/v1/send unless the
+// URL path ends in /exec (Apps Script) or already in /v1/send.
+test('POST to /, /exec or /v1/send/extra is 404 and sends nothing', async () => {
   const before = sent.length;
-  for (const p of ['/', '/exec', '/v1/send/extra']) {
-    const r = await fetch(`${base}${p}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${tokenA}` },
-      body: JSON.stringify(ok),
-    });
-    assert.equal(r.status, 404, p);
+  try {
+    for (const p of ['/', '/exec', '/v1/send/extra']) {
+      const r = await fetch(`${base}${p}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${tokenA}` },
+        body: JSON.stringify(ok),
+      });
+      assert.equal(r.status, 404, p);
+    }
+    assert.equal(sent.length, before);
+  } finally {
+    relay.resetUsageForTests(); // a regression here must not eat the daily caps the later tests check
   }
-  assert.equal(sent.length, before);
 });
 
 test('token file stores hashes only', () => {
