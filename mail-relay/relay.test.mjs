@@ -68,6 +68,20 @@ test('health', async () => {
   assert.equal(r.status, 200);
 });
 
+// The W4H API posts to <W4H_MAIL_RELAY_URL>/v1/send unless the URL ends in /exec (Apps Script).
+test('mail is accepted only at POST /v1/send; the base URL and /exec are 404 and send nothing', async () => {
+  const before = sent.length;
+  for (const p of ['/', '/exec', '/v1/send/extra']) {
+    const r = await fetch(`${base}${p}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify(ok),
+    });
+    assert.equal(r.status, 404, p);
+  }
+  assert.equal(sent.length, before);
+});
+
 test('token file stores hashes only', () => {
   const file = fs.readFileSync(process.env.RELAY_TOKENS_FILE, 'utf8');
   assert.ok(!file.includes(tokenA.split('_')[2]));
