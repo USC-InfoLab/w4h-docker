@@ -2,7 +2,7 @@
 
 **Two ways to run it, same contract:**
 
-- **`apps-script/` (default, free):** a Google Apps Script web app inside the W4H Gmail account, with a Google Sheet for testers, allowed recipients and the log. No server, no card, and no Gmail password at all. Limit: 100 recipients a day on a consumer Gmail account. Setup and day-to-day steps: `w4h-docs/dev/pilot-mail-relay-runbook.md`. Its token rules, allowlist and limits are the same as below, managed in the Sheet instead of env vars and `tokens.json`.
+- **Apps Script (default, free):** code, tests and the clasp update procedure in `w4h-api/apps-script/mail-relay/`. A Google Apps Script web app inside the W4H Gmail account, with a Google Sheet for testers, allowed recipients and the log. No server, no card, and no Gmail password at all. Limit: 100 recipients a day on a consumer Gmail account. Setup and day-to-day steps: `w4h-docs/dev/pilot-mail-relay-runbook.md`. Its token rules, allowlist and per-message limits are the same as below, managed in the Sheet instead of env vars and `tokens.json`. Its daily limits differ: 30 recipients per install by default (`daily_limit` on the Testers tab), and Gmail's own quota in total.
 - **This container:** for more volume or university hosting. Described below.
 
 Both accept the token in the `Authorization` header or as `token` in the JSON body (the API sends both).
@@ -45,6 +45,8 @@ Logs hold metadata only (install id, recipient domains, outcome). Subjects and b
 `POST /v1/send` with `Authorization: Bearer w4hmr_<id>_<secret>` (or `token` in the body) and JSON
 `{ to, subject, text?, html?, reply_to?, attachments?: [{ filename, content_type, content_base64 }] }`.
 Answers `202 { ok, message_id }`, or `400` / `401` / `403` / `413` / `429` / `502` with `{ error }`. `GET /healthz` for health checks.
+
+The W4H API picks the endpoint from the path of `W4H_MAIL_RELAY_URL` (w4h-api `relayEndpoint()`): a path ending in `/exec` (the Apps Script relay) or `/v1/send` is posted to as given, and any other gets `/v1/send` added. So a kit's `W4H_MAIL_RELAY_URL` for this relay is its base address, and this relay must not be served at a path ending in `/exec`.
 
 Per-tester extra recipients: add `"extra_allowed": "collab@ucla.edu, @stanford.edu"` to that tester's entry in `tokens.json`.
 
