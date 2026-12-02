@@ -2,7 +2,7 @@
 
 **Two ways to run it, same contract:**
 
-- **`apps-script/` (default, free):** a Google Apps Script web app inside the W4H Gmail account, with a Google Sheet for testers, allowed recipients and the log. No server, no card, and no Gmail password at all. Limit: 100 recipients a day on a consumer Gmail account. Setup and day-to-day steps: `w4h-docs/dev/pilot-mail-relay-runbook.md`. Its token rules, allowlist and limits are the same as below, managed in the Sheet instead of env vars and `tokens.json`.
+- **Apps Script (default, free):** code, tests and the clasp update procedure in `w4h-api/apps-script/mail-relay/`. A Google Apps Script web app inside the W4H Gmail account, with a Google Sheet for testers, allowed recipients and the log. No server, no card, and no Gmail password at all. Limit: 100 recipients a day on a consumer Gmail account. Setup and day-to-day steps: `w4h-docs/dev/pilot-mail-relay-runbook.md`. Its token rules, allowlist and limits are the same as below, managed in the Sheet instead of env vars and `tokens.json`.
 - **This container:** for more volume or university hosting. Described below.
 
 Both accept the token in the `Authorization` header or as `token` in the JSON body (the API sends both).
