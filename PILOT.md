@@ -4,17 +4,38 @@ One computer, its own PostgreSQL 18, everything in images (ADR-031). Needs Docke
 
 ## Build the images
 
-On the kind of computer that will run them (Mac builds arm64, Windows builds amd64), with the W4H repos side by side:
+On the kind of computer that will run them (Mac builds arm64, Windows builds amd64), with the W4H repos side by side.
 
-```
+Build from clean checkouts of the intended merged commits.
+
+**Linux / macOS:**
+
+```bash
+export W4H_RELEASE=2026-12-02
+export GIT_COMMIT=$(git -C ../w4h-api rev-parse --short HEAD)
+
 docker compose -f docker-compose.pilot.yml -f docker-compose.pilot.build.yml build
 ```
 
-Set `W4H_RELEASE` to a new value for every release (`W4H_RELEASE=2026-12-01`, or on Windows PowerShell `$env:W4H_RELEASE="2026-12-01"`). A changed value is what triggers the backup on update. Set `W4H_SIBLINGS` if the package repos are in another folder.
+**Windows PowerShell:**
+
+```powershell
+$env:W4H_RELEASE = "2026-12-02"
+$env:GIT_COMMIT = (git -C ../w4h-api rev-parse --short HEAD)
+
+docker compose -f docker-compose.pilot.yml -f docker-compose.pilot.build.yml build
+```
+
+Set `W4H_RELEASE` to a new value for every release. A changed value is what triggers the backup on update.
+
+`GIT_COMMIT` identifies the w4h-api source commit used to build the API image. It is reported by the API and included in usage exports.
+
+Set `W4H_SIBLINGS` if the package repos are in another folder, and adjust the path to w4h-api in the commands above accordingly.
+
 
 ## Install, or update after a new build
 
-```
+```bash
 docker compose -f docker-compose.pilot.yml up -d --wait
 ```
 
