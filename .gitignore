@@ -9,3 +9,4 @@ credentials.local.md
 release-*.txt
 __pycache__/
 *.py[cod]
+PLAN-gap-closure.md
