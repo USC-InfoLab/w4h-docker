@@ -23,6 +23,7 @@ var MAX_RECIPIENTS = 10;
 var MAX_ATTACHMENTS = 5;
 var MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024;
 var SENDER_NAME = 'W4H Pilot';
+var RELAY_VERSION = '2026-12-04.1';
 
 // ---------------------------------------------------------------------------
 // Sheet setup and menu
@@ -291,5 +292,5 @@ function doPost(e) {
 }
 
 function doGet() {
-  return json({ ok: true, service: 'w4h-mail-relay' });
+  return json({ ok: true, service: 'w4h-mail-relay', version: RELAY_VERSION });
 }

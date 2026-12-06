@@ -71,5 +71,6 @@ sendThrows = true; ok(post({ ...base, token: tokA }).status === 502, 'send failu
 ok(ctx.revokeToken(rowA[0]) && post({ ...base, token: tokA }).status === 401, 'revoke works immediately');
 const logText = JSON.stringify(sheets.Log.rows);
 ok(!logText.includes('654321') && !logText.includes('sign-in') && !logText.includes('pi@usc.edu'), 'log has metadata only');
-ok(JSON.parse(ctx.doGet().t).ok, 'health');
+const health = JSON.parse(ctx.doGet().t);
+ok(health.ok && health.service === 'w4h-mail-relay' && typeof health.version === 'string', 'health includes version');
 console.log(`PASS ${n} checks`);
