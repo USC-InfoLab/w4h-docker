@@ -26,11 +26,11 @@ $env:GIT_COMMIT = (git -C ../w4h-api rev-parse --short HEAD)
 docker compose -f docker-compose.pilot.yml -f docker-compose.pilot.build.yml build
 ```
 
-Set `W4H_RELEASE` to a new value for every release (`W4H_RELEASE=0.4.0-pinet`, or on Windows PowerShell `$env:W4H_RELEASE="0.4.0-pinet"`). A changed value is what triggers the backup on update.
+Set `W4H_RELEASE` to a new value for every release (`W4H_RELEASE=0.4.2-pinet`, or on Windows PowerShell `$env:W4H_RELEASE="0.4.2-pinet"`). A changed value is what triggers the backup on update.
 
 `GIT_COMMIT` identifies the w4h-api source commit used to build the API image. It is reported by the API and included in usage exports.
 
-Set `W4H_SIBLINGS` if the package repos are in another folder, and adjust the path to w4h-api in the commands above accordingly. App/API package version for this line is **0.4.0 — 🌲 Pinet**.
+Set `W4H_SIBLINGS` if the package repos are in another folder, and adjust the path to w4h-api in the commands above accordingly. App/API package version for this line is **0.4.2 — 🌲 Pinet**.
 
 ## Publish for testers (Hub, Mac + Windows)
 
